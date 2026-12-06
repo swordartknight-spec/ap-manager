@@ -598,11 +598,11 @@ window.saveHandover = async () => {
 
 // ── view a past handover (from the room popup) ──
 window.viewHandover = async (regId) => {
-  $('hv-body').innerHTML='กำลังโหลด...'; openModal('hv-modal')
+  closeModal('room-modal'); $('hv-body').innerHTML='กำลังโหลด...'; openModal('hv-modal')
   try {
     const [h, reg, ps] = await Promise.all([ db_getDoc('handovers',regId), db_getDoc('registrations',regId), db_getQ('handoverPhotos',where('regId','==',regId)) ])
     if(!h){ $('hv-body').innerHTML='<div style="color:var(--text-muted)">ไม่พบใบส่งมอบห้อง</div>'; return }
-    const ck=Object.entries(h.checklist||{}).map(([k,v])=>`<div style="font-size:12.5px;padding:2px 0">${v?'✅':'❌'} ${esc(k)}</div>`).join('')
+    const ck=Object.entries(h.checklist||{}).sort((a,b)=>(HO_ITEMS.indexOf(a[0])+99)%(99+HO_ITEMS.length)-(HO_ITEMS.indexOf(b[0])+99)%(99+HO_ITEMS.length)).map(([k,v])=>`<div style="font-size:12.5px;padding:2px 0">${v?'✅':'❌'} ${esc(k)}</div>`).join('')
     const ids=[reg?.idPhoto && ['บัตร '+(reg.firstName||''),reg.idPhoto], ...((reg?.others)||[]).map(o=>['บัตร '+(o.firstName||''),o.idPhoto])].filter(x=>x&&isJpeg(x[1]))
     const img=(src,w,h2)=>`<img src="${src}" onclick="viewSlip(this.src)" style="width:${w}px;height:${h2}px;object-fit:cover;border-radius:6px;cursor:zoom-in;background:#000">`
     $('hv-body').innerHTML=`
