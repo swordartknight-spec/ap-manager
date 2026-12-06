@@ -4,16 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ลงทะเบียนผู้เช่า">
-<title>ลงทะเบียนผู้เช่า · พิธานทอง</title>
+<meta name="apple-mobile-web-app-title" content="พิธานทอง">
+<title>จองห้อง / ลงทะเบียนผู้เช่า · พิธานทอง</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--bg:#0f1117;--surface:#181c27;--surface2:#1e2334;--border:#2d3348;--primary:#6c63ff;--accent:#00d4aa;--danger:#ef4444;--green:#22c55e;--text:#e8eaf0;--muted:#7c85a0;}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px 48px}
 .wrap{max-width:560px;margin:0 auto}
 h1{font-size:22px;font-weight:700;margin-bottom:4px}
-.sub{font-size:13px;color:var(--muted);margin-bottom:22px}
+.sub{font-size:13px;color:var(--muted);margin-bottom:18px}
+.steps{display:flex;gap:6px;margin-bottom:20px}
+.steps div{flex:1;font-size:11.5px;text-align:center;padding:8px 4px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--muted);line-height:1.35}
+.steps div b{display:block;font-size:15px}
+.steps .on{border-color:var(--primary);color:#fff;background:#2a2660}
+.steps .ok{border-color:var(--green);color:var(--green)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
 .card h2{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:14px}
 .fg{margin-bottom:14px}
@@ -22,45 +28,69 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 label b{color:var(--danger);font-weight:600}
 input,select{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;outline:none}
 input:focus,select:focus{border-color:var(--primary)}
-input.bad{border-color:var(--danger)}
-.hint{font-size:12px;color:var(--muted);margin-top:5px}
+input.bad,select.bad{border-color:var(--danger)}
 .err{font-size:12px;color:var(--danger);margin-top:5px;display:none}
 .consent{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--text)}
 .consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--primary)}
 button.submit{width:100%;font:inherit;font-size:17px;font-weight:600;color:#fff;background:var(--primary);border:0;border-radius:12px;padding:16px;cursor:pointer}
 button.submit:disabled{opacity:.5}
-.done{text-align:center;padding:48px 20px}
+.drop{display:block;border:2px dashed var(--border);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:14px;cursor:pointer}
+.drop:active{border-color:var(--primary)}
+.prev{display:none;position:relative}
+.prev img{width:100%;max-height:420px;object-fit:contain;border-radius:10px;background:#000}
+.prev button{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.65);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+.done{text-align:center;padding:28px 8px}
 .done .tick{width:72px;height:72px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:38px;color:#fff}
 .done h2{font-size:20px;margin-bottom:8px}
 .done p{color:var(--muted);font-size:14px;line-height:1.7}
-.done .count{font-size:12px;color:var(--muted);margin-top:22px}
-.again{margin-top:20px;font:inherit;font-size:15px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 22px;cursor:pointer}
-.slip-drop{display:block;border:2px dashed var(--border);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:14px;cursor:pointer}
-.slip-drop:active{border-color:var(--primary)}
-.slip-prev{display:none;position:relative}
-.slip-prev img{width:100%;max-height:420px;object-fit:contain;border-radius:10px;background:#000}
-.slip-prev button{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.65);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+.code{display:inline-block;font-size:24px;font-weight:700;letter-spacing:3px;color:#fff;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 18px;margin:12px 0}
+.qr{background:#fff;padding:12px;border-radius:12px;width:204px;height:204px;margin:14px auto}
+.linkbox{font-size:12px;word-break:break-all;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0}
+.btn2{display:block;width:100%;margin-top:12px;font:inherit;font-size:15px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px;cursor:pointer;text-decoration:none}
+.btn2.p{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
 @media(max-width:420px){.fr{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="form-view">
-    <h1>ลงทะเบียนผู้เช่าใหม่</h1>
-    <div class="sub">พิธานทอง อพาร์ทเม้นท์ · กรอกข้อมูลให้ครบ แล้วกดส่ง</div>
+  <h1 id="title">จองห้องพัก</h1>
+  <div class="sub">พิธานทอง อพาร์ทเม้นท์</div>
+  <div class="steps"><div id="st1"><b>1</b>จองห้อง</div><div id="st2"><b>2</b>ข้อมูลผู้พัก</div><div id="st3"><b>3</b>ส่งมอบห้อง<br><span style="font-size:10px">(วันเข้าพัก)</span></div></div>
 
+  <!-- ══════════ STEP 1: BOOKING ══════════ -->
+  <div id="step1" style="display:none">
     <div class="card">
-      <h2>ห้องพัก</h2>
+      <h2>ห้องที่ต้องการจอง</h2>
       <div class="fr">
-        <div class="fg"><label>ห้อง <b>*</b></label><select id="room"></select><div class="err" id="e-room">กรุณาเลือกห้อง</div></div>
-        <div class="fg"><label>วันที่ย้ายเข้า <b>*</b></label><input type="date" id="moveIn"><div class="err" id="e-moveIn">กรุณาเลือกวันที่</div></div>
+        <div class="fg"><label>ห้อง <b>*</b></label><select id="b-room"></select><div class="err" id="e-b-room">กรุณาเลือกห้อง</div></div>
+        <div class="fg"><label>วันที่จะเข้าพัก <b>*</b></label><input type="date" id="b-moveIn"><div class="err" id="e-b-moveIn">กรุณาเลือกวันที่</div></div>
       </div>
-      <div class="fg"><label>จำนวนผู้พักอาศัย <b>*</b></label>
-        <select id="occupants"><option value="1">1 คน</option><option value="2">2 คน</option><option value="3">3 คน</option><option value="4">4 คน</option></select></div>
     </div>
-
     <div class="card">
-      <h2>ข้อมูลผู้เช่า</h2>
+      <h2>ผู้จอง</h2>
+      <div class="fr">
+        <div class="fg"><label>ชื่อ <b>*</b></label><input id="b-firstName" maxlength="60"><div class="err" id="e-b-firstName">กรุณากรอกชื่อ</div></div>
+        <div class="fg"><label>นามสกุล <b>*</b></label><input id="b-lastName" maxlength="60"><div class="err" id="e-b-lastName">กรุณากรอกนามสกุล</div></div>
+      </div>
+      <div class="fr">
+        <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="b-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="08xxxxxxxx"><div class="err" id="e-b-phone">เบอร์โทรไม่ถูกต้อง</div></div>
+        <div class="fg"><label>LINE ID</label><input id="b-lineId" maxlength="60" autocapitalize="off"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>สลิปโอนเงินค่าจอง <span style="color:var(--danger)">*</span></h2>
+      <div id="slip-box"></div>
+    </div>
+    <button class="submit" id="b-submit" onclick="submitBooking()">ส่งการจอง</button>
+  </div>
+
+  <!-- ══════════ STEP 2: RESIDENT DATA ══════════ -->
+  <div id="step2" style="display:none">
+    <div class="card" style="padding:14px 18px;font-size:13px;color:var(--muted)">รหัสการจอง <b id="s2-code" style="color:#fff;letter-spacing:2px"></b> · กรอกข้อมูลผู้พักอาศัยทุกคน</div>
+    <div class="card">
+      <h2>ผู้เช่าหลัก (ผู้ทำสัญญา)</h2>
+      <div class="fg"><label>จำนวนผู้พักอาศัยทั้งหมด <b>*</b></label>
+        <select id="occupants"><option value="1">1 คน</option><option value="2">2 คน</option><option value="3">3 คน</option><option value="4">4 คน</option></select></div>
       <div class="fr">
         <div class="fg"><label>ชื่อ <b>*</b></label><input id="firstName" maxlength="60" autocomplete="given-name"><div class="err" id="e-firstName">กรุณากรอกชื่อ</div></div>
         <div class="fg"><label>นามสกุล <b>*</b></label><input id="lastName" maxlength="60" autocomplete="family-name"><div class="err" id="e-lastName">กรุณากรอกนามสกุล</div></div>
@@ -73,9 +103,7 @@ button.submit:disabled{opacity:.5}
       </div>
       <div class="fg"><label>ทะเบียนรถ (ถ้ามี)</label><input id="plate" maxlength="30" placeholder="เช่น 1กข 1234 กทม."></div>
     </div>
-
     <div id="others"></div>
-
     <div class="card">
       <h2>ผู้ติดต่อกรณีฉุกเฉิน</h2>
       <div class="fr">
@@ -83,36 +111,46 @@ button.submit:disabled{opacity:.5}
         <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="emPhone" type="tel" inputmode="numeric" maxlength="12"><div class="err" id="e-emPhone">เบอร์โทรไม่ถูกต้อง</div></div>
       </div>
     </div>
-
-    <div class="card">
-      <h2>สลิปโอนเงินมัดจำ / จองห้อง</h2>
-      <label class="slip-drop" id="slip-drop" for="slip-file">📷 แตะเพื่อแนบรูปสลิป<br><span style="font-size:12px">ถ่ายรูป หรือเลือกจากอัลบั้ม · ไม่บังคับ (จ่ายเงินสดไม่ต้องแนบ)</span></label>
-      <input type="file" id="slip-file" accept="image/*" style="display:none">
-      <div class="slip-prev" id="slip-prev"><img id="slip-img" alt="สลิป"><button type="button" onclick="clearSlip()">✕ ลบรูป</button></div>
-      <div class="err" id="e-slip">อ่านรูปไม่ได้ กรุณาเลือกรูปใหม่</div>
-    </div>
-
     <div class="card">
       <label class="consent"><input type="checkbox" id="consent">
-        <span>ข้าพเจ้ายินยอมให้พิธานทอง อพาร์ทเม้นท์ เก็บและใช้ข้อมูลข้างต้น เพื่อการทำสัญญาเช่า การติดต่อ และการบริหารห้องพักเท่านั้น ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</span></label>
+        <span>ข้าพเจ้ายินยอมให้พิธานทอง อพาร์ทเม้นท์ เก็บและใช้ข้อมูลและรูปบัตรประชาชนข้างต้น เพื่อการทำสัญญาเช่า การติดต่อ และการบริหารห้องพักเท่านั้น ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</span></label>
       <div class="err" id="e-consent" style="margin-top:8px">กรุณากดยินยอมก่อนส่ง</div>
     </div>
-
-    <button class="submit" id="submit" onclick="submitForm()">ส่งข้อมูล</button>
+    <button class="submit" id="r-submit" onclick="submitResidents()">ส่งข้อมูลผู้พัก</button>
   </div>
 
-  <div id="done-view" class="done" style="display:none">
+  <!-- ══════════ DONE: STEP 1 ══════════ -->
+  <div id="done1" class="done" style="display:none">
     <div class="tick">✓</div>
-    <h2>ส่งข้อมูลเรียบร้อย</h2>
-    <p>ขอบคุณค่ะ เจ้าหน้าที่จะตรวจสอบข้อมูล<br>และติดต่อกลับเรื่องสัญญาเช่า</p>
-    <button class="again" onclick="resetForm()">ลงทะเบียนคนถัดไป</button>
-    <div class="count" id="count"></div>
+    <h2>ส่งการจองเรียบร้อย</h2>
+    <p>เจ้าหน้าที่จะตรวจสลิปและยืนยันการจอง<br>รหัสการจองของคุณ</p>
+    <div class="code" id="d1-code"></div>
+    <p style="margin-top:6px"><b style="color:var(--text)">ขั้นที่ 2:</b> กรอกข้อมูลผู้พักอาศัยและแนบรูปบัตรประชาชน<br>ทำตอนนี้เลย หรือเก็บลิงก์ / QR นี้ไว้ทำภายหลัง (แคปหน้าจอไว้ได้)</p>
+    <div class="qr" id="d1-qr"></div>
+    <div class="linkbox" id="d1-link"></div>
+    <a class="btn2 p" id="d1-go">กรอกข้อมูลผู้พักต่อเลย →</a>
+    <button class="btn2" onclick="copyStep2()">คัดลอกลิงก์ขั้นที่ 2</button>
+    <button class="btn2" onclick="location.href=location.pathname+(window.kiosk?'?kiosk=1':'')">จองห้องใหม่ (คนถัดไป)</button>
+  </div>
+
+  <!-- ══════════ DONE: STEP 2 ══════════ -->
+  <div id="done2" class="done" style="display:none">
+    <div class="tick">✓</div>
+    <h2>ส่งข้อมูลผู้พักเรียบร้อย</h2>
+    <p>ขอบคุณค่ะ ขั้นสุดท้าย <b style="color:var(--text)">ส่งมอบห้อง</b><br>เจ้าหน้าที่จะพาตรวจห้อง จดมิเตอร์ และให้เซ็นรับห้องในวันเข้าพัก</p>
+    <button class="btn2" id="d2-new" style="display:none" onclick="location.href=location.pathname+'?kiosk=1'">กลับหน้าแรก (คนถัดไป)</button>
+  </div>
+
+  <!-- ══════════ BAD LINK ══════════ -->
+  <div id="badlink" class="done" style="display:none">
+    <h2>ลิงก์นี้ใช้ไม่ได้</h2>
+    <p>ลิงก์อาจไม่ถูกต้อง หรือส่งข้อมูลไปแล้ว<br>กรุณาติดต่อเจ้าหน้าที่</p>
   </div>
 </div>
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js'
-import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js'
+import { getFirestore, collection, doc, addDoc, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js'
 
 const app = initializeApp({
   apiKey: "AIzaSyCEe-_ZbrCtfsvaTgNdz13F3j8MecAxZrk",
@@ -127,87 +165,25 @@ const db = getFirestore(app)
 const FLOORS = {1:[101,102],2:[201,202,203,204,205,206,207,208,209,210,211,212,213,214,215],3:[301,302,303,304,305,306,307,308,309,310,311,312,313,314,315],4:[401,402,403,404,405,406,407,408,409,410,411,412,413,414,415]}
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
-const presetRoom = params.get('room')
+const bookingId = params.get('b')
 const kiosk = params.has('kiosk')
+window.kiosk = kiosk
 const localDate = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10) }
-
-$('room').innerHTML = '<option value="">เลือกห้อง</option>' + Object.entries(FLOORS).map(([f,rs]) =>
-  `<optgroup label="ชั้น ${f}">${rs.map(r=>`<option value="${r}">ห้อง ${r}</option>`).join('')}</optgroup>`).join('')
-
+const codeOf = id => String(id).slice(-6).toUpperCase()
+const show = (id,on=true) => { $(id).style.display = on ? 'block' : 'none' }
+const stepTo = (n, done=[]) => ['st1','st2','st3'].forEach((s,i)=>{ $(s).className = done.includes(i+1)?'ok':(i+1===n?'on':'') })
 const digits = s => s.replace(/\D/g,'')
-const validId = id => {
-  if(!/^\d{13}$/.test(id)) return false
-  let sum=0; for(let i=0;i<12;i++) sum+=Number(id[i])*(13-i)
-  return (11-sum%11)%10 === Number(id[12])
-}
+const validId = id => { if(!/^\d{13}$/.test(id)) return false; let sum=0; for(let i=0;i<12;i++) sum+=Number(id[i])*(13-i); return (11-sum%11)%10 === Number(id[12]) }
 const validPhone = p => /^0\d{8,9}$/.test(p)
+const fieldErr = (inputId, ok, errId='e-'+inputId) => { $(inputId).classList.toggle('bad',!ok); $(errId).style.display = ok?'none':'block'; return ok }
 
-const fmtIdInput = el => {
-  const d=digits(el.value).slice(0,13)
-  el.value=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean).join('-')
-}
-document.addEventListener('input', e => { if(e.target.id==='idCard' || e.target.classList.contains('o-idCard')) fmtIdInput(e.target) })
-
-// ── ID card photos: one per person, shrunk on the device (~150 KB each) ──
-const PHOTOS = {}
-const photoHTML = key => `<div class="fg ph" data-key="${key}">
-  <label>รูปบัตรประชาชน (ด้านหน้า) <b>*</b></label>
-  <label class="slip-drop ph-drop" for="pf-${key}">🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม</label>
-  <input type="file" accept="image/*" id="pf-${key}" class="ph-file" data-key="${key}" style="display:none">
-  <div class="slip-prev ph-prev"><img alt="บัตรประชาชน"><button type="button" data-clear="${key}">✕ ลบรูป</button></div>
-  <div class="err">กรุณาแนบรูปบัตรประชาชน</div>
-</div>`
-const refreshPhotos = () => document.querySelectorAll('.ph').forEach(box => {
-  const d = PHOTOS[box.dataset.key]
-  box.querySelector('.ph-prev').style.display = d ? 'block' : 'none'
-  box.querySelector('.ph-drop').style.display = d ? 'none' : 'block'
-  const img = box.querySelector('.ph-prev img'); if(d) img.src = d; else img.removeAttribute('src')
-})
-$('ph-main').innerHTML = photoHTML('main')
-document.addEventListener('change', async e => {
-  if(!e.target.classList.contains('ph-file')) return
-  const key = e.target.dataset.key, f = e.target.files[0]; if(!f) return
-  const box = e.target.closest('.ph'), drop = box.querySelector('.ph-drop')
-  box.querySelector('.err').style.display='none'; drop.textContent='กำลังเตรียมรูป...'
-  try { PHOTOS[key] = await shrinkImage(f, 150000, 1100) }
-  catch { delete PHOTOS[key]; box.querySelector('.err').textContent='อ่านรูปไม่ได้ กรุณาเลือกรูปใหม่'; box.querySelector('.err').style.display='block' }
-  drop.textContent='🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม'
-  e.target.value=''; refreshPhotos()
-})
-document.addEventListener('click', e => { const k=e.target.dataset?.clear; if(k){ delete PHOTOS[k]; refreshPhotos() } })
-
-// ── extra residents: one section per person beyond the main tenant ──
-const O_FIELDS = ['firstName','lastName','idCard','phone']
-const readOthers = () => [...document.querySelectorAll('.other')].map(card => Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])))
-const renderOthers = () => {
-  const keep = readOthers()
-  const n = Math.max(0, (Number($('occupants').value)||1) - 1)
-  $('others').innerHTML = Array.from({length:n}, (_,i) => {
-    const v = keep[i] || {}
-    const val = f => (v[f]||'').replace(/"/g,'&quot;')
-    return `<div class="card other">
-      <h2>ผู้พักอาศัยคนที่ ${i+2}</h2>
-      <div class="fr">
-        <div class="fg"><label>ชื่อ <b>*</b></label><input class="o-firstName" maxlength="60" value="${val('firstName')}"><div class="err">กรุณากรอกชื่อ</div></div>
-        <div class="fg"><label>นามสกุล <b>*</b></label><input class="o-lastName" maxlength="60" value="${val('lastName')}"><div class="err">กรุณากรอกนามสกุล</div></div>
-      </div>
-      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input class="o-idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
-      ${photoHTML('o'+i)}
-      <div class="fg"><label>เบอร์โทร</label><input class="o-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="ถ้ามี" value="${val('phone')}"><div class="err">เบอร์โทรไม่ถูกต้อง</div></div>
-    </div>`
-  }).join('')
-  refreshPhotos()
-}
-$('occupants').addEventListener('change', renderOthers)
-
-// ── deposit slip: shrink on the device, store as JPEG data URL (< ~700 KB) ──
-let slipData = ''
-const shrinkImage = (file, target=250000, startMax=1400) => new Promise((resolve,reject) => {
+// ── photos: shrink on the device to a JPEG data URL under `target` characters ──
+const shrinkImage = (file, target, startMax) => new Promise((resolve,reject) => {
   const url = URL.createObjectURL(file), img = new Image()
   img.onload = () => {
     URL.revokeObjectURL(url)
     let max = startMax, q = 0.8, out = ''
-    for(let i=0;i<8;i++){
+    for(let i=0;i<10;i++){
       const k = Math.min(1, max/Math.max(img.width,img.height))
       const c = document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k)
       const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height)
@@ -215,109 +191,145 @@ const shrinkImage = (file, target=250000, startMax=1400) => new Promise((resolve
       if(out.length < target) return resolve(out)
       if(q > 0.55) q -= 0.1; else max = Math.round(max*0.8)
     }
-    out.length < target*1.15 ? resolve(out) : reject(new Error('too big'))
+    reject(new Error('too big'))
   }
   img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
   img.src = url
 })
-$('slip-file').addEventListener('change', async e => {
-  const f = e.target.files[0]; if(!f) return
-  $('e-slip').style.display='none'
-  $('slip-drop').textContent='กำลังเตรียมรูป...'
-  try {
-    slipData = await shrinkImage(f, 250000, 1400)
-    $('slip-img').src = slipData; $('slip-prev').style.display='block'; $('slip-drop').style.display='none'
-  } catch { clearSlip(); $('e-slip').style.display='block' }
-  e.target.value = ''
+const PHOTOS = {}
+const SIZES = { slip:[200000,1400], id:[150000,1100] }
+const photoHTML = (key, label, kind, hint) => `<div class="fg ph" data-key="${key}" data-kind="${kind}">
+  ${label?`<label>${label} <b>*</b></label>`:''}
+  <label class="drop ph-drop" for="pf-${key}">${hint}</label>
+  <input type="file" accept="image/*" id="pf-${key}" class="ph-file" style="display:none">
+  <div class="prev ph-prev"><img alt=""><button type="button" data-clear="${key}">✕ ลบรูป</button></div>
+  <div class="err">${kind==='slip'?'กรุณาแนบสลิปค่าจอง':'กรุณาแนบรูปบัตรประชาชน'}</div>
+</div>`
+const refreshPhotos = () => document.querySelectorAll('.ph').forEach(box => {
+  const d = PHOTOS[box.dataset.key]
+  box.querySelector('.ph-prev').style.display = d ? 'block' : 'none'
+  box.querySelector('.ph-drop').style.display = d ? 'none' : 'block'
+  const img = box.querySelector('.ph-prev img'); if(d) img.src = d; else img.removeAttribute('src')
 })
-window.clearSlip = () => {
-  slipData=''; $('slip-img').removeAttribute('src'); $('slip-prev').style.display='none'
-  $('slip-drop').style.display='block'
-  $('slip-drop').innerHTML='📷 แตะเพื่อแนบรูปสลิป<br><span style="font-size:12px">ถ่ายรูป หรือเลือกจากอัลบั้ม · ไม่บังคับ (จ่ายเงินสดไม่ต้องแนบ)</span>'
-}
+document.addEventListener('change', async e => {
+  if(!e.target.classList.contains('ph-file')) return
+  const box = e.target.closest('.ph'), key = box.dataset.key, f = e.target.files[0]; if(!f) return
+  const drop = box.querySelector('.ph-drop'), old = drop.innerHTML, err = box.querySelector('.err')
+  err.style.display='none'; drop.textContent='กำลังเตรียมรูป...'
+  try { const [t,m] = SIZES[box.dataset.kind]; PHOTOS[key] = await shrinkImage(f, t, m) }
+  catch { delete PHOTOS[key]; err.textContent='อ่านรูปไม่ได้ กรุณาเลือกรูปใหม่'; err.style.display='block' }
+  drop.innerHTML = old; e.target.value=''; refreshPhotos()
+})
+document.addEventListener('click', e => { const k=e.target.dataset?.clear; if(k){ delete PHOTOS[k]; refreshPhotos() } })
+const photoErr = (box, ok, msg) => { const err=box.querySelector('.err'); err.textContent=msg; err.style.display = ok?'none':'block'; return ok }
 
-let sent = 0
-window.resetForm = () => {
-  ;['firstName','lastName','idCard','phone','lineId','plate','emName','emPhone'].forEach(id=>$(id).value='')
-  $('room').value = presetRoom || ''
-  $('moveIn').value = localDate()
-  $('occupants').value = '1'
-  $('others').innerHTML = ''
-  Object.keys(PHOTOS).forEach(k=>delete PHOTOS[k]); refreshPhotos()
-  $('consent').checked = false
-  clearSlip()
-  document.querySelectorAll('.err').forEach(e=>e.style.display='none')
-  document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'))
-  $('done-view').style.display='none'; $('form-view').style.display='block'
-  window.scrollTo(0,0)
+// ══════════ STEP 1 ══════════
+const step2Url = id => { const u = new URL(location.pathname, location.origin); u.searchParams.set('b', id); if(kiosk) u.searchParams.set('kiosk','1'); return u.toString() }
+if(!bookingId){
+  stepTo(1); show('step1')
+  $('b-room').innerHTML = '<option value="">เลือกห้อง</option>' + Object.entries(FLOORS).map(([f,rs]) =>
+    `<optgroup label="ชั้น ${f}">${rs.map(r=>`<option value="${r}">ห้อง ${r}</option>`).join('')}</optgroup>`).join('')
+  $('b-room').value = params.get('room') || ''
+  $('b-moveIn').value = localDate()
+  $('slip-box').innerHTML = photoHTML('slip', '', 'slip', '📷 แตะเพื่อแนบรูปสลิป<br><span style="font-size:12px">ถ่ายรูป หรือเลือกจากอัลบั้ม</span>')
 }
+window.submitBooking = async () => {
+  const v = { room:Number($('b-room').value)||0, moveIn:$('b-moveIn').value, firstName:$('b-firstName').value.trim(),
+    lastName:$('b-lastName').value.trim(), phone:digits($('b-phone').value), lineId:$('b-lineId').value.trim() }
+  const slipBox = $('slip-box').querySelector('.ph')
+  const oks = [ fieldErr('b-room', v.room>0), fieldErr('b-moveIn', !!v.moveIn), fieldErr('b-firstName', !!v.firstName),
+    fieldErr('b-lastName', !!v.lastName), fieldErr('b-phone', validPhone(v.phone)), photoErr(slipBox, !!PHOTOS.slip, 'กรุณาแนบสลิปค่าจอง') ]
+  if(oks.includes(false)){ [...document.querySelectorAll('#step1 .err')].find(e=>e.style.display==='block')?.closest('.fg')?.scrollIntoView({behavior:'smooth',block:'center'}); return }
+  const btn=$('b-submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
+  try {
+    const ref = await addDoc(collection(db,'registrations'), {...v, slip:PHOTOS.slip, status:'booked', createdAt:serverTimestamp()})
+    const url = step2Url(ref.id)
+    show('step1',false); show('done1'); stepTo(2,[1])
+    $('d1-code').textContent = codeOf(ref.id)
+    $('d1-link').textContent = url; $('d1-go').href = url
+    if(window.QRCode) new QRCode($('d1-qr'), {text:url, width:180, height:180, correctLevel:QRCode.CorrectLevel.M})
+    window.scrollTo(0,0)
+  } catch(e) { console.error(e); alert('ส่งการจองไม่สำเร็จ กรุณาลองใหม่ หรือแจ้งเจ้าหน้าที่') }
+  finally { btn.disabled=false; btn.textContent='ส่งการจอง' }
+}
+window.copyStep2 = async () => { const t=$('d1-link').textContent; try { await navigator.clipboard.writeText(t); alert('คัดลอกลิงก์แล้ว') } catch { prompt('คัดลอกลิงก์นี้', t) } }
 
-window.submitForm = async () => {
-  const v = {
-    room: Number($('room').value) || 0,
-    moveIn: $('moveIn').value,
-    occupants: Number($('occupants').value) || 1,
-    firstName: $('firstName').value.trim(),
-    lastName: $('lastName').value.trim(),
-    idCard: digits($('idCard').value),
-    phone: digits($('phone').value),
-    lineId: $('lineId').value.trim(),
-    plate: $('plate').value.trim(),
-    emName: $('emName').value.trim(),
-    emPhone: digits($('emPhone').value),
-    consent: $('consent').checked
+// ══════════ STEP 2 ══════════
+document.addEventListener('input', e => {
+  if(e.target.id==='idCard' || e.target.classList.contains('o-idCard')){
+    const d=digits(e.target.value).slice(0,13)
+    e.target.value=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean).join('-')
   }
-  const checks = {
-    room: v.room>0, moveIn: !!v.moveIn, firstName: !!v.firstName, lastName: !!v.lastName,
-    idCard: validId(v.idCard), phone: validPhone(v.phone), emName: !!v.emName, emPhone: validPhone(v.emPhone), consent: v.consent
+})
+const O_FIELDS = ['firstName','lastName','idCard','phone']
+const readOthers = () => [...document.querySelectorAll('.other')].map(card => Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])))
+const idHint = '🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม'
+const renderOthers = () => {
+  const keep = readOthers()
+  const n = Math.max(0, (Number($('occupants').value)||1) - 1)
+  $('others').innerHTML = Array.from({length:n}, (_,i) => {
+    const v = keep[i] || {}, val = f => (v[f]||'').replace(/"/g,'&quot;')
+    return `<div class="card other">
+      <h2>ผู้พักอาศัยคนที่ ${i+2}</h2>
+      <div class="fr">
+        <div class="fg"><label>ชื่อ <b>*</b></label><input class="o-firstName" maxlength="60" value="${val('firstName')}"><div class="err">กรุณากรอกชื่อ</div></div>
+        <div class="fg"><label>นามสกุล <b>*</b></label><input class="o-lastName" maxlength="60" value="${val('lastName')}"><div class="err">กรุณากรอกนามสกุล</div></div>
+      </div>
+      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input class="o-idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
+      ${photoHTML('o'+i, 'รูปบัตรประชาชน (ด้านหน้า)', 'id', idHint)}
+      <div class="fg"><label>เบอร์โทร</label><input class="o-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="ถ้ามี" value="${val('phone')}"><div class="err">เบอร์โทรไม่ถูกต้อง</div></div>
+    </div>`
+  }).join('')
+  refreshPhotos()
+}
+if(bookingId){
+  if(!/^[A-Za-z0-9]{15,40}$/.test(bookingId)){ show('badlink'); stepTo(2,[1]) }
+  else {
+    $('title').textContent='ข้อมูลผู้พักอาศัย'; stepTo(2,[1]); show('step2')
+    $('s2-code').textContent = codeOf(bookingId)
+    $('ph-main').innerHTML = photoHTML('main', 'รูปบัตรประชาชน (ด้านหน้า)', 'id', idHint)
+    $('occupants').addEventListener('change', renderOthers)
   }
-  let first = null
-  // extra residents
+}
+window.submitResidents = async () => {
+  const v = { occupants:Number($('occupants').value)||1, firstName:$('firstName').value.trim(), lastName:$('lastName').value.trim(),
+    idCard:digits($('idCard').value), phone:digits($('phone').value), lineId:$('lineId').value.trim(), plate:$('plate').value.trim(),
+    emName:$('emName').value.trim(), emPhone:digits($('emPhone').value), consent:$('consent').checked }
+  let firstBad = null
+  const mark = (el, ok) => { if(!ok && !firstBad) firstBad = el; return ok }
+  mark($('firstName'), fieldErr('firstName', !!v.firstName))
+  mark($('lastName'), fieldErr('lastName', !!v.lastName))
+  mark($('idCard'), fieldErr('idCard', validId(v.idCard)))
+  const mainPh = $('ph-main').querySelector('.ph'); mark(mainPh, photoErr(mainPh, !!PHOTOS.main, 'กรุณาแนบรูปบัตรประชาชน'))
+  mark($('phone'), fieldErr('phone', validPhone(v.phone)))
   const others = readOthers().map(o => ({...o, idCard:digits(o.idCard), phone:digits(o.phone)}))
-  const seenIds = new Set([v.idCard])
+  const seen = new Set([v.idCard])
   document.querySelectorAll('.other').forEach((card,i) => {
     const o = others[i]
-    const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idCard:validId(o.idCard) && !seenIds.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
-    const phBox = card.querySelector('.ph'); const phOk = !!PHOTOS['o'+i]
-    phBox.querySelector('.err').textContent='กรุณาแนบรูปบัตรประชาชน'; phBox.querySelector('.err').style.display = phOk?'none':'block'
-    if(!phOk && !first) first = phBox
-    seenIds.add(o.idCard)
-    for(const f of O_FIELDS){
-      const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f])
-      inp.parentElement.querySelector('.err').style.display = ok[f]?'none':'block'
-      if(!ok[f] && !first) first = inp
-    }
+    const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idCard:validId(o.idCard) && !seen.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
+    seen.add(o.idCard)
+    for(const f of O_FIELDS){ const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f]); inp.parentElement.querySelector('.err').style.display = ok[f]?'none':'block'; mark(inp, ok[f]) }
+    const ph = card.querySelector('.ph'); mark(ph, photoErr(ph, !!PHOTOS['o'+i], 'กรุณาแนบรูปบัตรประชาชน'))
   })
-  const mainPh = $('ph-main').querySelector('.ph')
-  mainPh.querySelector('.err').textContent='กรุณาแนบรูปบัตรประชาชน'
-  mainPh.querySelector('.err').style.display = PHOTOS.main ? 'none' : 'block'
-  for(const [k,ok] of Object.entries(checks)){
-    $('e-'+k).style.display = ok?'none':'block'
-    if(k!=='consent') $(k).classList.toggle('bad',!ok)
-    if(!ok && !first) first = $(k)
-  }
-  if(!first && !PHOTOS.main) first = mainPh
-  if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); return }
+  mark($('emName'), fieldErr('emName', !!v.emName))
+  mark($('emPhone'), fieldErr('emPhone', validPhone(v.emPhone)))
+  $('e-consent').style.display = v.consent?'none':'block'; mark($('consent'), v.consent)
+  if(firstBad){ firstBad.scrollIntoView({behavior:'smooth',block:'center'}); return }
 
-  const btn=$('submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
+  const btn=$('r-submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
   try {
-    const data = {...v, status:'pending', createdAt: serverTimestamp()}
-    if(slipData) data.slip = slipData
-    data.idPhoto = PHOTOS.main
-    if(others.length) data.others = others.map((o,i)=>({...o, idPhoto: PHOTOS['o'+i]}))
-    await addDoc(collection(db,'registrations'), data)
-    sent++
-    $('form-view').style.display='none'; $('done-view').style.display='block'
-    $('count').textContent = kiosk ? `ส่งแล้ว ${sent} รายการในรอบนี้` : ''
-    window.scrollTo(0,0)
-    if(kiosk) setTimeout(()=>{ if($('done-view').style.display==='block') resetForm() }, 20000)
+    await updateDoc(doc(db,'registrations',bookingId), {
+      ...v, idPhoto:PHOTOS.main, others: others.map((o,i)=>({...o, idPhoto:PHOTOS['o'+i]})),
+      status:'submitted', submittedAt:serverTimestamp()
+    })
+    show('step2',false); show('done2'); stepTo(3,[1,2]); window.scrollTo(0,0)
+    if(kiosk){ show('d2-new'); setTimeout(()=>{ location.href = location.pathname+'?kiosk=1' }, 30000) }
   } catch(e) {
     console.error(e)
-    alert('ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่ หรือแจ้งเจ้าหน้าที่')
-  } finally { btn.disabled=false; btn.textContent='ส่งข้อมูล' }
+    if(e.code==='not-found' || e.code==='permission-denied'){ show('step2',false); show('badlink') }
+    else alert('ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่ หรือแจ้งเจ้าหน้าที่')
+  } finally { btn.disabled=false; btn.textContent='ส่งข้อมูลผู้พัก' }
 }
-
-resetForm()
 </script>
 </body>
 </html>

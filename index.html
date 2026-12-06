@@ -310,7 +310,7 @@ window.navTo = (page) => {
   $('page-title').textContent=PAGE_TITLES[page]||page
   const acts=$('topbar-actions'); acts.innerHTML=''
   if(['rooms','tenants'].includes(page)) acts.innerHTML=`<button class="btn btn-p btn-sm" onclick="openCheckin()">+ เพิ่มผู้เช่า</button>`
-  if(page==='registrations') acts.innerHTML=`<button class="btn btn-sm" onclick="loadRegs().then(renderRegs)">↻ รีเฟรช</button><button class="btn btn-p btn-sm" onclick="openRegLink()">🔗 ลิงก์ / QR</button>`
+  if(page==='registrations') acts.innerHTML=`<button class="btn btn-sm" onclick="loadRegs().then(renderRegs)">↻ รีเฟรช</button><button class="btn btn-p btn-sm" onclick="openRegLink()">🔗 ลิงก์จองห้อง / QR</button>`
   renderPage()
   updateRepairBadge()
   // Close sidebar on mobile
@@ -375,7 +375,7 @@ window.openRoom = (room) => {
   let foot=''
   const s=r?.status
   if(s==='vacant') foot=`<button class="btn btn-p btn-sm" onclick="closeModal('room-modal');openCheckinRoom(${room})">+ เพิ่มผู้เช่า</button><button class="btn btn-w btn-sm" onclick="setRoomStatus(${room},'maintenance')">ส่งซ่อม</button>`
-  else if(s==='occupied'||s==='overdue') foot=`<button class="btn btn-d btn-sm" onclick="openCheckout(${room})">แจ้งออก</button><button class="btn btn-w btn-sm" onclick="setRoomStatus(${room},STATE.rooms['${room}']?.status==='overdue'?'occupied':'overdue')">${s==='overdue'?'ชำระแล้ว':'ค้างชำระ'}</button><button class="btn btn-sm" onclick="openEdit(${room})">แก้ไข</button>`
+  else if(s==='occupied'||s==='overdue') foot=`<button class="btn btn-d btn-sm" onclick="openCheckout(${room})">แจ้งออก</button><button class="btn btn-w btn-sm" onclick="setRoomStatus(${room},STATE.rooms['${room}']?.status==='overdue'?'occupied':'overdue')">${s==='overdue'?'ชำระแล้ว':'ค้างชำระ'}</button><button class="btn btn-sm" onclick="openEdit(${room})">แก้ไข</button>${t?.regId?`<button class="btn btn-sm" onclick="viewHandover('${esc(t.regId)}')">📋 ใบส่งมอบห้อง</button>`:''}`
   else if(s==='maintenance') foot=`<button class="btn btn-s btn-sm" onclick="setRoomStatus(${room},'vacant')">ซ่อมเสร็จ</button>`
   else if(s==='booked') foot=`<button class="btn btn-p btn-sm" onclick="confirmBookingRoom(${room})">ยืนยันเข้าพัก</button><button class="btn btn-d btn-sm" onclick="cancelBookingRoom(${room})">ยกเลิกจอง</button>`
   $('rm-footer').innerHTML=foot+`<button class="btn btn-sm" style="margin-left:auto" onclick="closeModal('room-modal')">ปิด</button>`
@@ -437,7 +437,7 @@ window.saveTenant = async () => {
 
 // ════════════ REGISTRATIONS (tenant self check-in) ════════════
 window.loadRegs = async () => {
-  try { STATE.regs = (await db_getQ('registrations',where('status','==','pending'))).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)) }
+  try { STATE.regs = (await db_getQ('registrations',where('status','in',['booked','confirmed','submitted','pending']))).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)) }
   catch(e) { console.warn('registrations',e); STATE.regs=[] }
   updateRegBadge()
 }
@@ -445,32 +445,177 @@ const updateRegBadge = () => { const n=STATE.regs.length; const b=$('reg-badge')
 const isJpeg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(s||'')
 const fmtId = id => String(id||'').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/,'$1-$2-$3-$4-$5')
 const regWhen = r => { try { return r.createdAt?.toDate().toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) } catch { return '' } }
+const STAGE = r => r.status==='booked'?1 : r.status==='confirmed'?2 : 3   // 3 = submitted / legacy pending
+const regName = r => `${r.firstName||''} ${r.lastName||''}`.trim()
+const regCode = id => String(id).slice(-6).toUpperCase()
+const step2Url = id => { const u=new URL('register.html', location.href.split('?')[0].split('#')[0]); u.searchParams.set('b',id); return u.toString() }
 const renderRegs = () => {
   const el=$('reg-list'); if(!el) return
-  if(!STATE.regs.length){ el.innerHTML=`<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)">ยังไม่มีคำขอใหม่<br><span style="font-size:12px">กด 🔗 ลิงก์ / QR ด้านบน เพื่อส่งให้ผู้เช่าใหม่</span></div>`; return }
-  el.innerHTML=STATE.regs.map(r=>{
-    const st=STATE.rooms[String(r.room)]?.status
-    const roomWarn = st && st!=='vacant' ? `<span style="color:var(--warn);font-size:11px;margin-left:6px">⚠ ห้องนี้ไม่ว่าง</span>` : ''
-    const row=(k,v)=>v?`<div style="display:flex;gap:10px;padding:3px 0"><span style="color:var(--text-muted);width:120px;flex:none">${k}</span><span>${esc(v)}</span></div>`:''
+  const row=(k,v)=>v?`<div style="display:flex;gap:10px;padding:3px 0"><span style="color:var(--text-muted);width:120px;flex:none">${k}</span><span>${esc(v)}</span></div>`:''
+  const pic=(lb,src)=>isJpeg(src)?`<div><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">${esc(lb)}</div><img src="${src}" onclick="viewSlip(this.src)" style="width:140px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#000"></div>`:''
+  const card = r => {
+    const st=STATE.rooms[String(r.room)]?.status, stg=STAGE(r)
+    const roomWarn = stg===1 && st && st!=='vacant' ? `<span style="color:var(--warn);font-size:11px;margin-left:6px">⚠ ห้องนี้ไม่ว่าง</span>` : ''
+    const others=Array.isArray(r.others)?r.others:[]
+    const pics=[pic('สลิปค่าจอง',r.slip), pic('บัตร '+(r.firstName||''),r.idPhoto), ...others.map(o=>pic('บัตร '+(o.firstName||''),o.idPhoto))].join('')
+    const btns = stg===1 ? `<button class="btn btn-sm" onclick="rejectReg('${esc(r.id)}')">ยกเลิก / ลบ</button><button class="btn btn-p btn-sm" onclick="openConfirmBooking('${esc(r.id)}')">✓ ยืนยันการจอง</button>`
+      : stg===2 ? `<button class="btn btn-sm" onclick="rejectReg('${esc(r.id)}')">ยกเลิกจอง</button><button class="btn btn-p btn-sm" onclick="openStep2Link('${esc(r.id)}')">🔗 ส่งลิงก์ขั้นที่ 2</button>`
+      : `<button class="btn btn-sm" onclick="rejectReg('${esc(r.id)}')">ยกเลิก / ลบ</button><button class="btn btn-p btn-sm" onclick="openHandover('${esc(r.id)}')">🔑 ส่งมอบห้อง (ขั้นที่ 3)</button>`
     return `<div class="card" style="padding:16px;margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
-        <div style="font-size:15px;font-weight:600;color:#fff">ห้อง ${esc(r.room)} · ${esc(r.firstName)} ${esc(r.lastName)}${roomWarn}</div>
-        <div style="font-size:11px;color:var(--text-muted)">ส่งเมื่อ ${esc(regWhen(r))}</div>
+        <div style="font-size:15px;font-weight:600;color:#fff">ห้อง ${esc(r.room)} · ${esc(regName(r))}${roomWarn}</div>
+        <div style="font-size:11px;color:var(--text-muted)">รหัส ${esc(regCode(r.id))} · จองเมื่อ ${esc(regWhen(r))}</div>
       </div>
       <div style="font-size:12.5px">
-        ${row('เบอร์โทร',r.phone)}${row('LINE ID',r.lineId)}${row('เลขบัตร',fmtId(r.idCard))}
-        ${row('ย้ายเข้า',r.moveIn?fmt(r.moveIn):'')}${row('ผู้พักอาศัย',r.occupants?r.occupants+' คน':'')}${row('ทะเบียนรถ',r.plate)}
-        ${row('ติดต่อฉุกเฉิน',[r.emName,r.emPhone].filter(Boolean).join(' · '))}
-        ${(Array.isArray(r.others)?r.others:[]).map((o,i)=>row('ผู้พักคนที่ '+(i+2),[`${o.firstName||''} ${o.lastName||''}`.trim(), fmtId(o.idCard), o.phone].filter(Boolean).join(' · '))).join('')}
+        ${row('เบอร์โทร',r.phone)}${row('LINE ID',r.lineId)}${row('วันเข้าพัก',r.moveIn?fmt(r.moveIn):'')}
+        ${stg===2&&r.dep1!=null?row('ค่าจองที่รับแล้ว','฿'+money(r.dep1)):''}
+        ${stg===3?row('เลขบัตร',fmtId(r.idCard))+row('ผู้พักอาศัย',r.occupants?r.occupants+' คน':'')+row('ทะเบียนรถ',r.plate)+row('ติดต่อฉุกเฉิน',[r.emName,r.emPhone].filter(Boolean).join(' · '))
+          + others.map((o,i)=>row('ผู้พักคนที่ '+(i+2),[`${o.firstName||''} ${o.lastName||''}`.trim(), fmtId(o.idCard), o.phone].filter(Boolean).join(' · '))).join(''):''}
       </div>
-      ${(()=>{ const pics=[[`บัตร ${r.firstName||''}`,r.idPhoto], ...(Array.isArray(r.others)?r.others:[]).map(o=>[`บัตร ${o.firstName||''}`,o.idPhoto])].filter(([,src])=>isJpeg(src))
-        return pics.length ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${pics.map(([lb,src])=>`<div><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">${esc(lb)}</div><img src="${src}" onclick="viewSlip(this.src)" style="width:150px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#000"></div>`).join('')}</div>` : `<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">ไม่มีรูปบัตรประชาชน</div>` })()}
-      ${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(r.slip||'') ? `<div style="margin-top:10px"><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">สลิปมัดจำ (แตะเพื่อขยาย)</div><img src="${r.slip}" onclick="viewSlip(this.src)" style="max-width:160px;max-height:200px;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#000"></div>` : `<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">ไม่ได้แนบสลิป</div>`}
-      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
-        <button class="btn btn-sm" onclick="rejectReg('${esc(r.id)}')">ปฏิเสธ / ลบ</button>
-        <button class="btn btn-p btn-sm" onclick="approveReg('${esc(r.id)}')">อนุมัติ → เพิ่มผู้เช่า</button>
-      </div></div>`
-  }).join('')
+      ${pics?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${pics}</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap">${btns}</div></div>`
+  }
+  const groups=[[1,'ขั้นที่ 1 · รอตรวจสลิป / ยืนยันการจอง'],[2,'ขั้นที่ 2 · รอผู้เช่ากรอกข้อมูลผู้พัก'],[3,'ขั้นที่ 3 · พร้อมส่งมอบห้อง']]
+  if(!STATE.regs.length){ el.innerHTML=`<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)">ยังไม่มีการจองใหม่<br><span style="font-size:12px">กด 🔗 ลิงก์ / QR ด้านบน เพื่อส่งลิงก์จองห้องให้ลูกค้า</span></div>`; return }
+  el.innerHTML=groups.map(([g,title])=>{ const list=STATE.regs.filter(r=>STAGE(r)===g)
+    return `<div style="font-size:11px;font-weight:700;color:var(--text-muted);letter-spacing:.5px;margin:14px 0 8px">${title} (${list.length})</div>`
+      + (list.length?list.map(card).join(''):`<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">—</div>`) }).join('')
+}
+
+// ── step 1 → confirm booking (slip checked) ──
+window.openConfirmBooking = (id) => {
+  const r=STATE.regs.find(x=>x.id===id); if(!r) return
+  STATE.cbId=id
+  const vac=ALL_ROOMS.filter(n=>STATE.rooms[String(n)]?.status==='vacant')
+  const opts = vac.includes(Number(r.room)) ? [Number(r.room), ...vac.filter(n=>n!==Number(r.room))] : vac
+  if(!vac.includes(Number(r.room))) toast(`ห้อง ${r.room} ไม่ว่าง กรุณาเลือกห้องอื่น`,'error')
+  $('cb-room').innerHTML=opts.map(n=>`<option value="${n}">ห้อง ${n}</option>`).join('') || '<option value="">ไม่มีห้องว่าง</option>'
+  $('cb-title').textContent=`ยืนยันการจอง · ${regName(r)}`
+  setVal('cb-dep1', STATE.cfg.dep1); setVal('cb-date', r.moveIn||today())
+  $('cb-slip').innerHTML = isJpeg(r.slip)?`<img src="${r.slip}" onclick="viewSlip(this.src)" style="max-width:100%;max-height:260px;border-radius:8px;cursor:zoom-in;background:#000">`:'<span style="color:var(--text-muted)">ไม่มีสลิป</span>'
+  openModal('cb-modal')
+}
+window.saveConfirmBooking = async () => {
+  const r=STATE.regs.find(x=>x.id===STATE.cbId); if(!r) return
+  const room=parseInt(val('cb-room')), dep1=parseFloat(val('cb-dep1'))||0, date=val('cb-date')
+  if(!room){toast('ไม่มีห้องว่าง','error');return}
+  await db_upd('registrations',r.id,{status:'confirmed',room,dep1,moveIn:date,confirmedAt:serverTimestamp()})
+  const bk={room,name:regName(r),phone:r.phone,date:fmt(date),dep1,note:'จองออนไลน์ · รหัส '+regCode(r.id),status:'pending',regId:r.id}
+  const ref=await db_add('bookings',bk); bk.id=ref.id; STATE.bookings.unshift(bk)
+  await db_set('rooms',room,{status:'booked'}); STATE.rooms[String(room)].status='booked'
+  await logAct(room,`${regName(r)} จองห้อง (ออนไลน์)`)
+  Object.assign(r,{status:'confirmed',room,dep1,moveIn:date})
+  closeModal('cb-modal'); toast('ยืนยันการจองแล้ว ✓'); renderRegs(); renderRooms(); renderDash()
+  openStep2Link(r.id)
+}
+
+// ── step 2 link (tenant fills resident data) ──
+window.openStep2Link = (id) => {
+  const r=STATE.regs.find(x=>x.id===id); const url=step2Url(id)
+  $('s2l-title').textContent=`ลิงก์ขั้นที่ 2 · ห้อง ${r?.room||''} ${r?regName(r):''}`
+  $('s2l-url').value=url; $('s2l-open').href=url
+  const box=$('s2l-qr'); box.innerHTML=''
+  if(window.QRCode) new QRCode(box,{text:url,width:200,height:200,correctLevel:QRCode.CorrectLevel.M})
+  openModal('s2l-modal')
+}
+window.copyS2Link = async () => { try { await navigator.clipboard.writeText(val('s2l-url')); toast('คัดลอกลิงก์แล้ว ✓ ส่งให้ลูกค้าทาง LINE ได้เลย') } catch { $('s2l-url').select(); toast('กดค้างที่ลิงก์เพื่อคัดลอก','error') } }
+
+// ── step 3: room handover ──
+const HO_ITEMS = ['กุญแจห้อง','คีย์การ์ด / สแกนนิ้ว','รีโมทแอร์','แอร์ใช้งานได้','เครื่องทำน้ำอุ่นใช้งานได้','เตียง / ที่นอน','ตู้เสื้อผ้า','โต๊ะ / เก้าอี้','ผ้าม่าน','ไฟ / ปลั๊กใช้งานได้','ก๊อกน้ำ / สุขภัณฑ์ปกติ','ประตู / หน้าต่าง / มุ้งลวด']
+let HO = { id:null, photos:[], sig:false }
+const hoShrink = (file) => new Promise((resolve,reject)=>{ const url=URL.createObjectURL(file), img=new Image()
+  img.onload=()=>{ URL.revokeObjectURL(url); let max=1400,q=0.75,out=''
+    for(let i=0;i<10;i++){ const k=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k)
+      const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height); out=c.toDataURL('image/jpeg',q)
+      if(out.length<300000) return resolve(out); if(q>0.55) q-=0.1; else max=Math.round(max*0.8) }
+    reject(new Error('too big')) }
+  img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('bad')) }; img.src=url })
+const renderHoPhotos = () => { $('ho-photos').innerHTML = HO.photos.map((p,i)=>`<div style="position:relative"><img src="${p}" onclick="viewSlip(this.src)" style="width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:zoom-in;background:#000"><button class="btn btn-xs" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="HO_del(${i})">✕</button></div>`).join('') + `<div style="font-size:11px;color:var(--text-muted);align-self:center">${HO.photos.length} รูป</div>` }
+window.HO_del = i => { HO.photos.splice(i,1); renderHoPhotos() }
+window.hoAddPhotos = async (input) => { for(const f of [...input.files]){ try{ HO.photos.push(await hoShrink(f)) }catch{ toast('อ่านรูปไม่ได้ 1 รูป','error') } } input.value=''; renderHoPhotos() }
+const sigSetup = () => {
+  const c=$('ho-sig'), g=c.getContext('2d'); const r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1
+  c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr); g.scale(dpr,dpr)
+  g.fillStyle='#fff'; g.fillRect(0,0,r.width,r.height); g.strokeStyle='#111'; g.lineWidth=2.2; g.lineCap='round'; g.lineJoin='round'
+  HO.sig=false; let down=false
+  const pt=e=>{ const b=c.getBoundingClientRect(); return [e.clientX-b.left, e.clientY-b.top] }
+  c.onpointerdown=e=>{ down=true; c.setPointerCapture(e.pointerId); const [x,y]=pt(e); g.beginPath(); g.moveTo(x,y); e.preventDefault() }
+  c.onpointermove=e=>{ if(!down) return; const [x,y]=pt(e); g.lineTo(x,y); g.stroke(); HO.sig=true; e.preventDefault() }
+  c.onpointerup=c.onpointercancel=()=>{ down=false }
+}
+window.hoClearSig = () => sigSetup()
+window.openHandover = (id) => {
+  const r=STATE.regs.find(x=>x.id===id); if(!r) return
+  HO={id,photos:[],sig:false}
+  const room=Number(r.room), st=STATE.rooms[String(room)]?.status
+  const vac=ALL_ROOMS.filter(n=>['vacant','booked'].includes(STATE.rooms[String(n)]?.status) && (n===room || STATE.rooms[String(n)]?.status==='vacant'))
+  $('ho-room').innerHTML=(vac.includes(room)?[room,...vac.filter(n=>n!==room)]:vac).map(n=>`<option value="${n}">ห้อง ${n}</option>`).join('')
+  if(!vac.includes(room)) toast(`ห้อง ${room} ไม่ว่าง (${st}) กรุณาเลือกห้องอื่น`,'error')
+  $('ho-title').textContent=`ส่งมอบห้อง · ${regName(r)}`
+  const others=Array.isArray(r.others)?r.others:[]
+  $('ho-who').innerHTML=`ผู้เช่า: <b style="color:#fff">${esc(regName(r))}</b> · ${esc(r.phone||'')} · ผู้พัก ${esc(r.occupants||1)} คน${others.length?' ('+others.map(o=>esc(o.firstName)).join(', ')+')':''}`
+  setVal('ho-start', r.moveIn||today()); setVal('ho-rent', STATE.cfg.rent); setVal('ho-dep', STATE.cfg.deposit||9000)
+  setVal('ho-paid', r.dep1!=null ? r.dep1 : STATE.cfg.dep1); setVal('ho-wm',''); setVal('ho-em',''); setVal('ho-keys',2); setVal('ho-note','')
+  $('ho-items').innerHTML=HO_ITEMS.map((t,i)=>`<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;padding:5px 0;cursor:pointer"><input type="checkbox" id="ho-i${i}" checked style="width:18px;height:18px"> ${t}</label>`).join('')
+  $('ho-ok').checked=false
+  renderHoPhotos(); updateHoSum(); openModal('ho-modal'); setTimeout(sigSetup,60)
+}
+window.updateHoSum = () => {
+  const rent=parseFloat(val('ho-rent'))||0, dep=parseFloat(val('ho-dep'))||0, paid=parseFloat(val('ho-paid'))||0
+  $('ho-sum').innerHTML=`<strong style="color:var(--accent)">เก็บเงินวันนี้</strong> ประกันที่เหลือ ฿${money(Math.max(0,dep-paid))} + ค่าเช่าเดือนแรก ฿${money(rent)} = <strong style="color:#fff">฿${money(Math.max(0,dep-paid)+rent)}</strong>`
+}
+window.saveHandover = async () => {
+  const r=STATE.regs.find(x=>x.id===HO.id); if(!r) return
+  const room=parseInt(val('ho-room')), start=val('ho-start'), rent=val('ho-rent')
+  const wm=val('ho-wm'), em=val('ho-em'), dep=parseFloat(val('ho-dep'))||0, paid=parseFloat(val('ho-paid'))||0
+  if(!room) return toast('กรุณาเลือกห้อง','error')
+  if(wm===''||em==='') return toast('กรุณาจดมิเตอร์น้ำและไฟ','error')
+  if(!rent) return toast('กรุณาใส่ค่าเช่า','error')
+  if(!HO.sig) return toast('ให้ผู้เช่าเซ็นชื่อรับห้องก่อน','error')
+  if(!$('ho-ok').checked) return toast('ติ๊ก "ผู้เช่ายืนยันรับห้อง" ก่อนบันทึก','error')
+  const btn=$('ho-save'); btn.disabled=true; btn.textContent='กำลังบันทึก...'
+  try {
+    const others=Array.isArray(r.others)?r.others:[]
+    const checklist=Object.fromEntries(HO_ITEMS.map((t,i)=>[t,$('ho-i'+i).checked]))
+    const sig=$('ho-sig').toDataURL('image/png')
+    const note=[r.lineId&&`LINE: ${r.lineId}`, `ผู้พัก ${r.occupants||1} คน`, r.plate&&`รถ: ${r.plate}`, (r.emName||r.emPhone)&&`ฉุกเฉิน: ${[r.emName,r.emPhone].filter(Boolean).join(' ')}`,
+      others.length&&('ผู้พักร่วม: '+others.map(o=>`${o.firstName} ${o.lastName}`).join(', '))].filter(Boolean).join(' · ')
+    const tData={name:regName(r),phone:r.phone||'',idCard:r.idCard||'',rent,startDate:fmt(start),startDateRaw:start,wm:parseFloat(wm)||0,em:parseFloat(em)||0,note,
+      deposit:dep,depositPaid1:paid,regId:r.id,residents:others.map(({idPhoto,...o})=>o)}
+    await db_set('tenants',room,tData); await db_set('rooms',room,{status:'occupied'})
+    if(String(room)!==String(r.room) && STATE.rooms[String(r.room)]?.status==='booked'){ await db_set('rooms',r.room,{status:'vacant'}); STATE.rooms[String(r.room)].status='vacant' }
+    await setDoc(doc(db,'handovers',r.id),{regId:r.id,room,date:start,wm:tData.wm,em:tData.em,keys:Number(val('ho-keys'))||0,checklist,note:val('ho-note'),signature:sig,photoCount:HO.photos.length,rent:Number(rent)||0,deposit:dep,depositPaid1:paid,createdAt:serverTimestamp()})
+    for(const ph of HO.photos) await addDoc(collection(db,'handoverPhotos'),{regId:r.id,room,photo:ph,createdAt:serverTimestamp()})
+    await db_upd('registrations',r.id,{status:'done',room,handoverAt:serverTimestamp()})
+    const bk=STATE.bookings.find(b=>b.regId===r.id && b.status==='pending'); if(bk){ bk.status='confirmed'; await db_upd('bookings',bk.id,{status:'confirmed'}) }
+    STATE.tenants[String(room)]={id:String(room),...tData}; STATE.rooms[String(room)].status='occupied'
+    await logAct(room,`${regName(r)} เข้าพัก (ส่งมอบห้องแล้ว)`)
+    STATE.regs=STATE.regs.filter(x=>x.id!==r.id); updateRegBadge(); renderRegs(); renderRooms(); renderTenants(); renderDash()
+    closeModal('ho-modal'); toast('ส่งมอบห้องเรียบร้อย ✓ เพิ่มเป็นผู้เช่าแล้ว')
+  } catch(e){ console.error(e); toast('บันทึกไม่สำเร็จ: '+(e.code||e.message),'error') }
+  finally { btn.disabled=false; btn.textContent='บันทึกส่งมอบห้อง' }
+}
+
+// ── view a past handover (from the room popup) ──
+window.viewHandover = async (regId) => {
+  $('hv-body').innerHTML='กำลังโหลด...'; openModal('hv-modal')
+  try {
+    const [h, reg, ps] = await Promise.all([ db_getDoc('handovers',regId), db_getDoc('registrations',regId), db_getQ('handoverPhotos',where('regId','==',regId)) ])
+    if(!h){ $('hv-body').innerHTML='<div style="color:var(--text-muted)">ไม่พบใบส่งมอบห้อง</div>'; return }
+    const ck=Object.entries(h.checklist||{}).map(([k,v])=>`<div style="font-size:12.5px;padding:2px 0">${v?'✅':'❌'} ${esc(k)}</div>`).join('')
+    const ids=[reg?.idPhoto && ['บัตร '+(reg.firstName||''),reg.idPhoto], ...((reg?.others)||[]).map(o=>['บัตร '+(o.firstName||''),o.idPhoto])].filter(x=>x&&isJpeg(x[1]))
+    const img=(src,w,h2)=>`<img src="${src}" onclick="viewSlip(this.src)" style="width:${w}px;height:${h2}px;object-fit:cover;border-radius:6px;cursor:zoom-in;background:#000">`
+    $('hv-body').innerHTML=`
+      <div class="mrow"><span class="mrl">วันที่ส่งมอบ</span><span class="mrv">${esc(fmt(h.date))}</span></div>
+      <div class="mrow"><span class="mrl">มิเตอร์น้ำ / ไฟ</span><span class="mrv">${esc(h.wm)} / ${esc(h.em)}</span></div>
+      <div class="mrow"><span class="mrl">กุญแจ</span><span class="mrv">${esc(h.keys)} ดอก</span></div>
+      <div class="mrow"><span class="mrl">ค่าเช่า / ประกัน</span><span class="mrv">฿${money(h.rent)} / ฿${money(h.deposit)}</span></div>
+      <div style="margin:10px 0 4px;font-size:11px;color:var(--text-muted)">รายการตรวจห้อง</div>${ck}
+      ${h.note?`<div style="margin:10px 0 4px;font-size:11px;color:var(--text-muted)">สภาพห้อง / ตำหนิ</div><div style="font-size:12.5px">${esc(h.note)}</div>`:''}
+      ${ps.length?`<div style="margin:10px 0 4px;font-size:11px;color:var(--text-muted)">รูปสภาพห้อง (${ps.length})</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ps.filter(p=>isJpeg(p.photo)).map(p=>img(p.photo,96,72)).join('')}</div>`:''}
+      ${ids.length?`<div style="margin:10px 0 4px;font-size:11px;color:var(--text-muted)">บัตรประชาชน</div><div style="display:flex;gap:6px;flex-wrap:wrap">${ids.map(([,src])=>img(src,120,80)).join('')}</div>`:''}
+      ${/^data:image\/png;base64,/.test(h.signature||'')?`<div style="margin:10px 0 4px;font-size:11px;color:var(--text-muted)">ลายเซ็นผู้เช่า</div><img src="${h.signature}" style="width:100%;max-width:420px;border-radius:6px;background:#fff">`:''}`
+  } catch(e){ console.error(e); $('hv-body').innerHTML='โหลดไม่สำเร็จ' }
 }
 window.approveReg = (id) => {
   const r=STATE.regs.find(x=>x.id===id); if(!r) return
@@ -495,8 +640,11 @@ window.viewSlip = (src) => {
 }
 window.rejectReg = async (id) => {
   const r=STATE.regs.find(x=>x.id===id); if(!r) return
-  if(!confirm(`ลบคำขอของ ${r.firstName} ${r.lastName} (ห้อง ${r.room})?`)) return
+  if(!confirm(`ยกเลิก/ลบ การจองของ ${regName(r)} (ห้อง ${r.room})?`)) return
   await db_del('registrations',id)
+  const bk=STATE.bookings.find(b=>b.regId===id && b.status==='pending')
+  if(bk){ bk.status='cancelled'; await db_upd('bookings',bk.id,{status:'cancelled'}) }
+  if(r.status!=='booked' && STATE.rooms[String(r.room)]?.status==='booked'){ await db_set('rooms',r.room,{status:'vacant'}); STATE.rooms[String(r.room)].status='vacant'; renderRooms(); renderDash() }
   STATE.regs=STATE.regs.filter(x=>x.id!==id); updateRegBadge(); renderRegs(); toast('ลบคำขอแล้ว')
 }
 const regUrl = (room, kiosk) => { const u=new URL('register.html', location.href.split('?')[0].split('#')[0]); if(room) u.searchParams.set('room',room); if(kiosk) u.searchParams.set('kiosk','1'); return u.toString() }
@@ -589,6 +737,7 @@ window.saveBooking = async () => {
 }
 window.confirmBk = async (id) => {
   const b=STATE.bookings.find(x=>x.id===id); if(!b) return
+  if(b.regId){ closeModal('room-modal'); navTo('registrations'); toast('การจองออนไลน์: ส่งมอบห้องจากหน้านี้'); return }
   b.status='confirmed'; await db_upd('bookings',id,{status:'confirmed'})
   openCheckinRoom(b.room); renderBooking()
 }
@@ -1282,7 +1431,7 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
       <!-- REGISTRATIONS -->
       <div id="registrations-page" class="page">
         <div class="card" style="padding:14px 16px;margin-bottom:14px;font-size:12.5px;color:var(--text-muted);line-height:1.7">
-          ผู้เช่าใหม่กรอกข้อมูลเองผ่านลิงก์ / QR หรือ iPad ที่เคาน์เตอร์ · ตรวจข้อมูลแล้วกด <b style="color:var(--text)">อนุมัติ</b> เพื่อเพิ่มเป็นผู้เช่า (ตั้งค่าเช่าและประกันตอนอนุมัติ)
+          <b style="color:var(--text)">1 จองห้อง</b> ลูกค้าจอง + แนบสลิป → คุณกดยืนยัน · <b style="color:var(--text)">2 ข้อมูลผู้พัก</b> ส่งลิงก์ให้ลูกค้ากรอกข้อมูลทุกคน + รูปบัตร · <b style="color:var(--text)">3 ส่งมอบห้อง</b> วันเข้าพัก: จดมิเตอร์ ตรวจห้อง ถ่ายรูป ให้ลูกค้าเซ็น → กลายเป็นผู้เช่าอัตโนมัติ
         </div>
         <div id="reg-list"></div>
       </div>
@@ -1420,14 +1569,65 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
 <!-- Room Modal -->
 <!-- Registration link Modal -->
 <div class="modal-bg" id="reglink-modal"><div class="modal" style="width:400px">
-  <div class="mh"><h2>ลิงก์ลงทะเบียนผู้เช่าใหม่</h2><button class="btn btn-sm" onclick="closeModal('reglink-modal')">✕</button></div>
+  <div class="mh"><h2>ลิงก์จองห้อง (ขั้นที่ 1)</h2><button class="btn btn-sm" onclick="closeModal('reglink-modal')">✕</button></div>
   <div class="mb2">
     <div class="fg"><label class="fl">ห้อง</label><select class="fi" id="rl-room" onchange="updateRegLink()"></select></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="rl-kiosk" onchange="updateRegLink()"> โหมด iPad เคาน์เตอร์ (กลับหน้าฟอร์มเองหลังส่ง 20 วิ)</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="rl-kiosk" onchange="updateRegLink()"> โหมด iPad เคาน์เตอร์ (หลังส่งข้อมูลขั้นที่ 2 กลับหน้าแรกเอง)</label>
     <div id="rl-qr" style="background:#fff;padding:12px;border-radius:10px;width:224px;height:224px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;color:#333;font-size:12px"></div>
     <input class="fi" id="rl-url" readonly onclick="this.select()" style="font-size:11px">
   </div>
   <div class="mf"><a class="btn" id="rl-open" target="_blank" rel="noopener">เปิดฟอร์ม</a><button class="btn btn-p" onclick="copyRegLink()">คัดลอกลิงก์</button></div>
+</div></div>
+
+<!-- Confirm booking (step 1) -->
+<div class="modal-bg" id="cb-modal"><div class="modal" style="width:420px">
+  <div class="mh"><h2 id="cb-title">ยืนยันการจอง</h2><button class="btn btn-sm" onclick="closeModal('cb-modal')">✕</button></div>
+  <div class="mb2">
+    <div id="cb-slip" style="text-align:center;margin-bottom:12px"></div>
+    <div class="fr"><div class="fg"><label class="fl">ห้อง</label><select class="fi" id="cb-room"></select></div><div class="fg"><label class="fl">วันเข้าพัก</label><input class="fi" type="date" id="cb-date"></div></div>
+    <div class="fg"><label class="fl">ค่าจอง / ประกันที่ได้รับแล้ว (฿) — ตรวจกับสลิป</label><input class="fi" type="number" id="cb-dep1"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal('cb-modal')">ยกเลิก</button><button class="btn btn-p" onclick="saveConfirmBooking()">ยืนยัน · ห้องเป็น "จอง"</button></div>
+</div></div>
+
+<!-- Step 2 link -->
+<div class="modal-bg" id="s2l-modal"><div class="modal" style="width:400px">
+  <div class="mh"><h2 id="s2l-title">ลิงก์ขั้นที่ 2</h2><button class="btn btn-sm" onclick="closeModal('s2l-modal')">✕</button></div>
+  <div class="mb2">
+    <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;line-height:1.6">ส่งลิงก์นี้ให้ลูกค้าทาง LINE หรือให้สแกน QR เพื่อกรอกข้อมูลผู้พักทุกคน + รูปบัตรประชาชน (ลิงก์นี้ใช้ได้ครั้งเดียว เฉพาะการจองนี้)</div>
+    <div id="s2l-qr" style="background:#fff;padding:12px;border-radius:10px;width:224px;height:224px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center"></div>
+    <input class="fi" id="s2l-url" readonly onclick="this.select()" style="font-size:11px">
+  </div>
+  <div class="mf"><a class="btn" id="s2l-open" target="_blank" rel="noopener">เปิดฟอร์ม</a><button class="btn btn-p" onclick="copyS2Link()">คัดลอกลิงก์</button></div>
+</div></div>
+
+<!-- Handover (step 3) -->
+<div class="modal-bg" id="ho-modal"><div class="modal" style="width:580px;max-height:94vh;overflow:auto">
+  <div class="mh"><h2 id="ho-title">ส่งมอบห้อง</h2><button class="btn btn-sm" onclick="closeModal('ho-modal')">✕</button></div>
+  <div class="mb2">
+    <div id="ho-who" style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px"></div>
+    <div class="fr"><div class="fg"><label class="fl">ห้อง</label><select class="fi" id="ho-room"></select></div><div class="fg"><label class="fl">วันที่ส่งมอบ / เริ่มเช่า</label><input class="fi" type="date" id="ho-start"></div></div>
+    <div class="fr"><div class="fg"><label class="fl">ค่าเช่า/เดือน (฿)</label><input class="fi" type="number" id="ho-rent" oninput="updateHoSum()"></div><div class="fg"><label class="fl">ประกันทั้งหมด (฿)</label><input class="fi" type="number" id="ho-dep" oninput="updateHoSum()"></div></div>
+    <div class="fg"><label class="fl">ค่าจอง / ประกันที่รับแล้ว (฿)</label><input class="fi" type="number" id="ho-paid" oninput="updateHoSum()"></div>
+    <div class="dep-box" id="ho-sum" style="margin-bottom:12px"></div>
+    <div class="fr"><div class="fg"><label class="fl">มิเตอร์น้ำ (เริ่มต้น) *</label><input class="fi" type="number" inputmode="numeric" id="ho-wm"></div><div class="fg"><label class="fl">มิเตอร์ไฟ (เริ่มต้น) *</label><input class="fi" type="number" inputmode="numeric" id="ho-em"></div></div>
+    <div class="fg"><label class="fl">รายการตรวจห้อง (เอาติ๊กออกถ้ามีปัญหา)</label><div id="ho-items" style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px"></div></div>
+    <div class="fg"><label class="fl">จำนวนกุญแจที่ให้ (ดอก)</label><input class="fi" type="number" id="ho-keys" style="width:120px"></div>
+    <div class="fg"><label class="fl">สภาพห้อง / ตำหนิที่พบ</label><textarea class="fi" id="ho-note" rows="2" placeholder="เช่น ผนังมีรอยถลอกข้างประตู"></textarea></div>
+    <div class="fg"><label class="fl">รูปสภาพห้อง (ถ่ายได้หลายรูป)</label>
+      <label class="btn btn-sm" style="cursor:pointer">📷 ถ่าย / เพิ่มรูป<input type="file" accept="image/*" multiple style="display:none" onchange="hoAddPhotos(this)"></label>
+      <div id="ho-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div></div>
+    <div class="fg"><label class="fl" style="display:flex;justify-content:space-between">ลายเซ็นผู้เช่า (เซ็นในกรอบ) <a style="cursor:pointer;color:var(--accent)" onclick="hoClearSig()">ล้าง</a></label>
+      <canvas id="ho-sig" style="width:100%;height:160px;border-radius:8px;background:#fff;touch-action:none;display:block"></canvas></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;cursor:pointer"><input type="checkbox" id="ho-ok" style="width:18px;height:18px"> ผู้เช่าตรวจห้องและยืนยันรับห้องตามรายการข้างต้น</label>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal('ho-modal')">ยกเลิก</button><button class="btn btn-p" id="ho-save" onclick="saveHandover()">บันทึกส่งมอบห้อง</button></div>
+</div></div>
+
+<!-- Handover viewer -->
+<div class="modal-bg" id="hv-modal"><div class="modal" style="width:520px;max-height:94vh;overflow:auto">
+  <div class="mh"><h2>ใบส่งมอบห้อง</h2><button class="btn btn-sm" onclick="closeModal('hv-modal')">✕</button></div>
+  <div class="mb2" id="hv-body"></div>
 </div></div>
 
 <!-- Change PIN Modal -->
