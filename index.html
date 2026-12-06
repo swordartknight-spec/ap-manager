@@ -240,6 +240,38 @@ window.doLogin = async () => {
   try { await signInWithEmailAndPassword(auth,email,pw) }
   catch(e) { toast('อีเมลหรือรหัสผ่านไม่ถูกต้อง','error') }
 }
+
+// ── PIN login: the 6-digit PIN is the Firebase password of PIN_EMAIL ──
+const PIN_EMAIL = 'pin@ap-manager.app'
+const PIN_LEN = 6
+let pinBuf = ''
+const renderPin = () => {
+  document.querySelectorAll('#pin-dots span').forEach((d,i)=>d.classList.toggle('on', i<pinBuf.length))
+}
+window.pinKey = async k => {
+  if(k==='del'){ pinBuf=pinBuf.slice(0,-1); renderPin(); return }
+  if(pinBuf.length>=PIN_LEN) return
+  pinBuf+=k; renderPin()
+  if(pinBuf.length===PIN_LEN){
+    const pin=pinBuf
+    try { await signInWithEmailAndPassword(auth,PIN_EMAIL,pin) }
+    catch(e){
+      toast('PIN ไม่ถูกต้อง','error')
+      const box=$('pin-dots'); box.classList.add('shake'); setTimeout(()=>box.classList.remove('shake'),400)
+    }
+    pinBuf=''; renderPin()
+  }
+}
+document.addEventListener('keydown', e => {
+  if($('login-screen')?.style.display==='none' || $('pin-mode')?.style.display==='none') return
+  if(/^[0-9]$/.test(e.key)) pinKey(e.key)
+  else if(e.key==='Backspace') pinKey('del')
+})
+window.toggleLoginMode = () => {
+  const pinOn = $('pin-mode').style.display!=='none'
+  $('pin-mode').style.display = pinOn?'none':'block'
+  $('email-mode').style.display = pinOn?'block':'none'
+}
 window.doLogout = async () => { await signOut(auth) }
 
 window.toggleSidebar = () => {
@@ -1035,6 +1067,16 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
 .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;width:360px;}
 .login-box h1{font-size:20px;font-weight:700;color:#fff;margin-bottom:4px;}
 .login-box p{font-size:12px;color:var(--text-muted);margin-bottom:24px;}
+.pin-dots{display:flex;justify-content:center;gap:14px;margin:8px 0 24px;}
+.pin-dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--text-muted);transition:.15s;}
+.pin-dots span.on{background:#fff;border-color:#fff;}
+.pin-dots.shake{animation:pshake .35s;}
+@keyframes pshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.pin-pad button{height:60px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:#fff;font-size:22px;font-weight:600;cursor:pointer;}
+.pin-pad button:active{background:var(--border);}
+.pin-pad .ghost{visibility:hidden;}
+.login-switch{display:block;text-align:center;margin-top:18px;font-size:12px;color:var(--text-muted);cursor:pointer;text-decoration:underline;}
 </style>
 </head>
 <body>
@@ -1047,9 +1089,18 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
   <div class="login-box">
     <h1>AP Manager</h1>
     <p>ระบบจัดการอพาร์ตเมนต์ 45 ห้อง</p>
+    <div id="pin-mode">
+      <div style="text-align:center;font-size:13px;color:var(--text-muted)">ใส่ PIN 6 หลัก</div>
+      <div class="pin-dots" id="pin-dots"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="pin-pad"><button onclick="pinKey('1')">1</button><button onclick="pinKey('2')">2</button><button onclick="pinKey('3')">3</button><button onclick="pinKey('4')">4</button><button onclick="pinKey('5')">5</button><button onclick="pinKey('6')">6</button><button onclick="pinKey('7')">7</button><button onclick="pinKey('8')">8</button><button onclick="pinKey('9')">9</button><button class="ghost"></button><button onclick="pinKey('0')">0</button><button onclick="pinKey('del')">⌫</button></div>
+      <a class="login-switch" onclick="toggleLoginMode()">เข้าด้วยอีเมลแทน</a>
+    </div>
+    <div id="email-mode" style="display:none">
     <div class="fg"><label class="fl">อีเมล</label><input class="fi" type="email" id="login-email" placeholder="admin@example.com" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div class="fg"><label class="fl">รหัสผ่าน</label><input class="fi" type="password" id="login-pw" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <button class="btn btn-p" style="width:100%;justify-content:center;margin-top:4px" onclick="doLogin()">เข้าสู่ระบบ</button>
+      <a class="login-switch" onclick="toggleLoginMode()">เข้าด้วย PIN</a>
+    </div>
   </div>
 </div>
 
