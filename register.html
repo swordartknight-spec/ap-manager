@@ -66,6 +66,7 @@ button.submit:disabled{opacity:.5}
         <div class="fg"><label>นามสกุล <b>*</b></label><input id="lastName" maxlength="60" autocomplete="family-name"><div class="err" id="e-lastName">กรุณากรอกนามสกุล</div></div>
       </div>
       <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input id="idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x"><div class="err" id="e-idCard">เลขบัตรไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง</div></div>
+      <div id="ph-main"></div>
       <div class="fr">
         <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="08xxxxxxxx"><div class="err" id="e-phone">เบอร์โทรไม่ถูกต้อง</div></div>
         <div class="fg"><label>LINE ID</label><input id="lineId" maxlength="60" autocapitalize="off"></div>
@@ -147,6 +148,34 @@ const fmtIdInput = el => {
 }
 document.addEventListener('input', e => { if(e.target.id==='idCard' || e.target.classList.contains('o-idCard')) fmtIdInput(e.target) })
 
+// ── ID card photos: one per person, shrunk on the device (~150 KB each) ──
+const PHOTOS = {}
+const photoHTML = key => `<div class="fg ph" data-key="${key}">
+  <label>รูปบัตรประชาชน (ด้านหน้า) <b>*</b></label>
+  <label class="slip-drop ph-drop" for="pf-${key}">🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม</label>
+  <input type="file" accept="image/*" id="pf-${key}" class="ph-file" data-key="${key}" style="display:none">
+  <div class="slip-prev ph-prev"><img alt="บัตรประชาชน"><button type="button" data-clear="${key}">✕ ลบรูป</button></div>
+  <div class="err">กรุณาแนบรูปบัตรประชาชน</div>
+</div>`
+const refreshPhotos = () => document.querySelectorAll('.ph').forEach(box => {
+  const d = PHOTOS[box.dataset.key]
+  box.querySelector('.ph-prev').style.display = d ? 'block' : 'none'
+  box.querySelector('.ph-drop').style.display = d ? 'none' : 'block'
+  const img = box.querySelector('.ph-prev img'); if(d) img.src = d; else img.removeAttribute('src')
+})
+$('ph-main').innerHTML = photoHTML('main')
+document.addEventListener('change', async e => {
+  if(!e.target.classList.contains('ph-file')) return
+  const key = e.target.dataset.key, f = e.target.files[0]; if(!f) return
+  const box = e.target.closest('.ph'), drop = box.querySelector('.ph-drop')
+  box.querySelector('.err').style.display='none'; drop.textContent='กำลังเตรียมรูป...'
+  try { PHOTOS[key] = await shrinkImage(f, 150000, 1100) }
+  catch { delete PHOTOS[key]; box.querySelector('.err').textContent='อ่านรูปไม่ได้ กรุณาเลือกรูปใหม่'; box.querySelector('.err').style.display='block' }
+  drop.textContent='🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม'
+  e.target.value=''; refreshPhotos()
+})
+document.addEventListener('click', e => { const k=e.target.dataset?.clear; if(k){ delete PHOTOS[k]; refreshPhotos() } })
+
 // ── extra residents: one section per person beyond the main tenant ──
 const O_FIELDS = ['firstName','lastName','idCard','phone']
 const readOthers = () => [...document.querySelectorAll('.other')].map(card => Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])))
@@ -163,28 +192,30 @@ const renderOthers = () => {
         <div class="fg"><label>นามสกุล <b>*</b></label><input class="o-lastName" maxlength="60" value="${val('lastName')}"><div class="err">กรุณากรอกนามสกุล</div></div>
       </div>
       <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input class="o-idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
+      ${photoHTML('o'+i)}
       <div class="fg"><label>เบอร์โทร</label><input class="o-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="ถ้ามี" value="${val('phone')}"><div class="err">เบอร์โทรไม่ถูกต้อง</div></div>
     </div>`
   }).join('')
+  refreshPhotos()
 }
 $('occupants').addEventListener('change', renderOthers)
 
 // ── deposit slip: shrink on the device, store as JPEG data URL (< ~700 KB) ──
 let slipData = ''
-const shrinkImage = file => new Promise((resolve,reject) => {
+const shrinkImage = (file, target=250000, startMax=1400) => new Promise((resolve,reject) => {
   const url = URL.createObjectURL(file), img = new Image()
   img.onload = () => {
     URL.revokeObjectURL(url)
-    let max = 1400, q = 0.8, out = ''
+    let max = startMax, q = 0.8, out = ''
     for(let i=0;i<8;i++){
       const k = Math.min(1, max/Math.max(img.width,img.height))
       const c = document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k)
       const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height)
       out = c.toDataURL('image/jpeg', q)
-      if(out.length < 700000) return resolve(out)
+      if(out.length < target) return resolve(out)
       if(q > 0.55) q -= 0.1; else max = Math.round(max*0.8)
     }
-    out.length < 900000 ? resolve(out) : reject(new Error('too big'))
+    out.length < target*1.15 ? resolve(out) : reject(new Error('too big'))
   }
   img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
   img.src = url
@@ -194,7 +225,7 @@ $('slip-file').addEventListener('change', async e => {
   $('e-slip').style.display='none'
   $('slip-drop').textContent='กำลังเตรียมรูป...'
   try {
-    slipData = await shrinkImage(f)
+    slipData = await shrinkImage(f, 250000, 1400)
     $('slip-img').src = slipData; $('slip-prev').style.display='block'; $('slip-drop').style.display='none'
   } catch { clearSlip(); $('e-slip').style.display='block' }
   e.target.value = ''
@@ -212,6 +243,7 @@ window.resetForm = () => {
   $('moveIn').value = localDate()
   $('occupants').value = '1'
   $('others').innerHTML = ''
+  Object.keys(PHOTOS).forEach(k=>delete PHOTOS[k]); refreshPhotos()
   $('consent').checked = false
   clearSlip()
   document.querySelectorAll('.err').forEach(e=>e.style.display='none')
@@ -246,6 +278,9 @@ window.submitForm = async () => {
   document.querySelectorAll('.other').forEach((card,i) => {
     const o = others[i]
     const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idCard:validId(o.idCard) && !seenIds.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
+    const phBox = card.querySelector('.ph'); const phOk = !!PHOTOS['o'+i]
+    phBox.querySelector('.err').textContent='กรุณาแนบรูปบัตรประชาชน'; phBox.querySelector('.err').style.display = phOk?'none':'block'
+    if(!phOk && !first) first = phBox
     seenIds.add(o.idCard)
     for(const f of O_FIELDS){
       const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f])
@@ -253,18 +288,23 @@ window.submitForm = async () => {
       if(!ok[f] && !first) first = inp
     }
   })
+  const mainPh = $('ph-main').querySelector('.ph')
+  mainPh.querySelector('.err').textContent='กรุณาแนบรูปบัตรประชาชน'
+  mainPh.querySelector('.err').style.display = PHOTOS.main ? 'none' : 'block'
   for(const [k,ok] of Object.entries(checks)){
     $('e-'+k).style.display = ok?'none':'block'
     if(k!=='consent') $(k).classList.toggle('bad',!ok)
     if(!ok && !first) first = $(k)
   }
+  if(!first && !PHOTOS.main) first = mainPh
   if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); return }
 
   const btn=$('submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
   try {
     const data = {...v, status:'pending', createdAt: serverTimestamp()}
     if(slipData) data.slip = slipData
-    if(others.length) data.others = others
+    data.idPhoto = PHOTOS.main
+    if(others.length) data.others = others.map((o,i)=>({...o, idPhoto: PHOTOS['o'+i]}))
     await addDoc(collection(db,'registrations'), data)
     sent++
     $('form-view').style.display='none'; $('done-view').style.display='block'
