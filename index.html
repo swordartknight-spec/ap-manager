@@ -70,7 +70,7 @@ const loadAll = async () => {
   if(cfgDoc) STATE.cfg={...STATE.cfg,...cfgDoc}
   // Seed rooms if empty
   if(Object.keys(rm).length<45) await seedRooms()
-  await seedTenants()
+  // seedTenants() disabled: it re-added deleted tenants on every load
   await seedMeters()
   hide('loading-overlay')
   renderPage()
