@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ลงทะเบียนผู้เช่า">
+<title>ลงทะเบียนผู้เช่า · พิธานทอง</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1117;--surface:#181c27;--surface2:#1e2334;--border:#2d3348;--primary:#6c63ff;--accent:#00d4aa;--danger:#ef4444;--green:#22c55e;--text:#e8eaf0;--muted:#7c85a0;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px 48px}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.sub{font-size:13px;color:var(--muted);margin-bottom:22px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
+.card h2{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:14px}
+.fg{margin-bottom:14px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+label b{color:var(--danger);font-weight:600}
+input,select{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;outline:none}
+input:focus,select:focus{border-color:var(--primary)}
+input.bad{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.err{font-size:12px;color:var(--danger);margin-top:5px;display:none}
+.consent{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--text)}
+.consent input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--primary)}
+button.submit{width:100%;font:inherit;font-size:17px;font-weight:600;color:#fff;background:var(--primary);border:0;border-radius:12px;padding:16px;cursor:pointer}
+button.submit:disabled{opacity:.5}
+.done{text-align:center;padding:48px 20px}
+.done .tick{width:72px;height:72px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:38px;color:#fff}
+.done h2{font-size:20px;margin-bottom:8px}
+.done p{color:var(--muted);font-size:14px;line-height:1.7}
+.done .count{font-size:12px;color:var(--muted);margin-top:22px}
+.again{margin-top:20px;font:inherit;font-size:15px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 22px;cursor:pointer}
+@media(max-width:420px){.fr{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="form-view">
+    <h1>ลงทะเบียนผู้เช่าใหม่</h1>
+    <div class="sub">พิธานทอง อพาร์ทเม้นท์ · กรอกข้อมูลให้ครบ แล้วกดส่ง</div>
+
+    <div class="card">
+      <h2>ห้องพัก</h2>
+      <div class="fr">
+        <div class="fg"><label>ห้อง <b>*</b></label><select id="room"></select><div class="err" id="e-room">กรุณาเลือกห้อง</div></div>
+        <div class="fg"><label>วันที่ย้ายเข้า <b>*</b></label><input type="date" id="moveIn"><div class="err" id="e-moveIn">กรุณาเลือกวันที่</div></div>
+      </div>
+      <div class="fg"><label>จำนวนผู้พักอาศัย <b>*</b></label>
+        <select id="occupants"><option value="1">1 คน</option><option value="2">2 คน</option><option value="3">3 คน</option><option value="4">4 คน</option></select></div>
+    </div>
+
+    <div class="card">
+      <h2>ข้อมูลผู้เช่า</h2>
+      <div class="fr">
+        <div class="fg"><label>ชื่อ <b>*</b></label><input id="firstName" maxlength="60" autocomplete="given-name"><div class="err" id="e-firstName">กรุณากรอกชื่อ</div></div>
+        <div class="fg"><label>นามสกุล <b>*</b></label><input id="lastName" maxlength="60" autocomplete="family-name"><div class="err" id="e-lastName">กรุณากรอกนามสกุล</div></div>
+      </div>
+      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input id="idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x"><div class="err" id="e-idCard">เลขบัตรไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง</div></div>
+      <div class="fr">
+        <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="08xxxxxxxx"><div class="err" id="e-phone">เบอร์โทรไม่ถูกต้อง</div></div>
+        <div class="fg"><label>LINE ID</label><input id="lineId" maxlength="60" autocapitalize="off"></div>
+      </div>
+      <div class="fg"><label>ทะเบียนรถ (ถ้ามี)</label><input id="plate" maxlength="30" placeholder="เช่น 1กข 1234 กทม."></div>
+    </div>
+
+    <div class="card">
+      <h2>ผู้ติดต่อกรณีฉุกเฉิน</h2>
+      <div class="fr">
+        <div class="fg"><label>ชื่อ / ความสัมพันธ์ <b>*</b></label><input id="emName" maxlength="60" placeholder="เช่น สมศรี (แม่)"><div class="err" id="e-emName">กรุณากรอกชื่อผู้ติดต่อ</div></div>
+        <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="emPhone" type="tel" inputmode="numeric" maxlength="12"><div class="err" id="e-emPhone">เบอร์โทรไม่ถูกต้อง</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="consent"><input type="checkbox" id="consent">
+        <span>ข้าพเจ้ายินยอมให้พิธานทอง อพาร์ทเม้นท์ เก็บและใช้ข้อมูลข้างต้น เพื่อการทำสัญญาเช่า การติดต่อ และการบริหารห้องพักเท่านั้น ตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</span></label>
+      <div class="err" id="e-consent" style="margin-top:8px">กรุณากดยินยอมก่อนส่ง</div>
+    </div>
+
+    <button class="submit" id="submit" onclick="submitForm()">ส่งข้อมูล</button>
+  </div>
+
+  <div id="done-view" class="done" style="display:none">
+    <div class="tick">✓</div>
+    <h2>ส่งข้อมูลเรียบร้อย</h2>
+    <p>ขอบคุณค่ะ เจ้าหน้าที่จะตรวจสอบข้อมูล<br>และติดต่อกลับเรื่องสัญญาเช่า</p>
+    <button class="again" onclick="resetForm()">ลงทะเบียนคนถัดไป</button>
+    <div class="count" id="count"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js'
+import { getFirestore, collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js'
+
+const app = initializeApp({
+  apiKey: "AIzaSyCEe-_ZbrCtfsvaTgNdz13F3j8MecAxZrk",
+  authDomain: "apartment-app-fc284.firebaseapp.com",
+  projectId: "apartment-app-fc284",
+  storageBucket: "apartment-app-fc284.firebasestorage.app",
+  messagingSenderId: "546569705275",
+  appId: "1:546569705275:web:f7a2ca5a13adfcb1c2891e"
+})
+const db = getFirestore(app)
+
+const FLOORS = {1:[101,102],2:[201,202,203,204,205,206,207,208,209,210,211,212,213,214,215],3:[301,302,303,304,305,306,307,308,309,310,311,312,313,314,315],4:[401,402,403,404,405,406,407,408,409,410,411,412,413,414,415]}
+const $ = id => document.getElementById(id)
+const params = new URLSearchParams(location.search)
+const presetRoom = params.get('room')
+const kiosk = params.has('kiosk')
+const localDate = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10) }
+
+$('room').innerHTML = '<option value="">เลือกห้อง</option>' + Object.entries(FLOORS).map(([f,rs]) =>
+  `<optgroup label="ชั้น ${f}">${rs.map(r=>`<option value="${r}">ห้อง ${r}</option>`).join('')}</optgroup>`).join('')
+
+const digits = s => s.replace(/\D/g,'')
+const validId = id => {
+  if(!/^\d{13}$/.test(id)) return false
+  let sum=0; for(let i=0;i<12;i++) sum+=Number(id[i])*(13-i)
+  return (11-sum%11)%10 === Number(id[12])
+}
+const validPhone = p => /^0\d{8,9}$/.test(p)
+
+$('idCard').addEventListener('input', e => {
+  const d=digits(e.target.value).slice(0,13)
+  const parts=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean)
+  e.target.value=parts.join('-')
+})
+
+let sent = 0
+window.resetForm = () => {
+  ;['firstName','lastName','idCard','phone','lineId','plate','emName','emPhone'].forEach(id=>$(id).value='')
+  $('room').value = presetRoom || ''
+  $('moveIn').value = localDate()
+  $('occupants').value = '1'
+  $('consent').checked = false
+  document.querySelectorAll('.err').forEach(e=>e.style.display='none')
+  document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'))
+  $('done-view').style.display='none'; $('form-view').style.display='block'
+  window.scrollTo(0,0)
+}
+
+window.submitForm = async () => {
+  const v = {
+    room: Number($('room').value) || 0,
+    moveIn: $('moveIn').value,
+    occupants: Number($('occupants').value) || 1,
+    firstName: $('firstName').value.trim(),
+    lastName: $('lastName').value.trim(),
+    idCard: digits($('idCard').value),
+    phone: digits($('phone').value),
+    lineId: $('lineId').value.trim(),
+    plate: $('plate').value.trim(),
+    emName: $('emName').value.trim(),
+    emPhone: digits($('emPhone').value),
+    consent: $('consent').checked
+  }
+  const checks = {
+    room: v.room>0, moveIn: !!v.moveIn, firstName: !!v.firstName, lastName: !!v.lastName,
+    idCard: validId(v.idCard), phone: validPhone(v.phone), emName: !!v.emName, emPhone: validPhone(v.emPhone), consent: v.consent
+  }
+  let first = null
+  for(const [k,ok] of Object.entries(checks)){
+    $('e-'+k).style.display = ok?'none':'block'
+    if(k!=='consent') $(k).classList.toggle('bad',!ok)
+    if(!ok && !first) first = k
+  }
+  if(first){ $(first).scrollIntoView({behavior:'smooth',block:'center'}); return }
+
+  const btn=$('submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
+  try {
+    await addDoc(collection(db,'registrations'), {...v, status:'pending', createdAt: serverTimestamp()})
+    sent++
+    $('form-view').style.display='none'; $('done-view').style.display='block'
+    $('count').textContent = kiosk ? `ส่งแล้ว ${sent} รายการในรอบนี้` : ''
+    window.scrollTo(0,0)
+    if(kiosk) setTimeout(()=>{ if($('done-view').style.display==='block') resetForm() }, 20000)
+  } catch(e) {
+    console.error(e)
+    alert('ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่ หรือแจ้งเจ้าหน้าที่')
+  } finally { btn.disabled=false; btn.textContent='ส่งข้อมูล' }
+}
+
+resetForm()
+</script>
+</body>
+</html>
