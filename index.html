@@ -9,7 +9,7 @@
 <!-- Firebase SDKs -->
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js'
-import { getFirestore, collection, doc, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js'
+import { getFirestore, collection, doc, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, orderBy, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js'
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js'
 
 // ════════════ FIREBASE CONFIG ════════════
@@ -429,7 +429,7 @@ window.saveTenant = async () => {
   await logAct(room,`${fn} ${ln} เข้าพัก`)
   ;['ci-fn','ci-ln','ci-ph','ci-id','ci-note'].forEach(i=>setVal(i,''))
   if(STATE.regApproving){
-    try { await db_upd('registrations',STATE.regApproving,{status:'approved',approvedRoom:room}) } catch(e){ console.warn(e) }
+    try { await db_upd('registrations',STATE.regApproving,{status:'approved',approvedRoom:room}); await db_set('tenants',room,{regId:STATE.regApproving}) } catch(e){ console.warn(e) }
     STATE.regs=STATE.regs.filter(x=>x.id!==STATE.regApproving); STATE.regApproving=null; updateRegBadge(); renderRegs()
   }
   closeModal('checkin-modal'); toast('บันทึกผู้เช่าแล้ว ✓'); renderRooms(); renderTenants(); renderDash()
@@ -437,7 +437,7 @@ window.saveTenant = async () => {
 
 // ════════════ REGISTRATIONS (tenant self check-in) ════════════
 window.loadRegs = async () => {
-  try { STATE.regs = (await db_getQ('registrations',orderBy('createdAt','desc'))).filter(r=>r.status==='pending') }
+  try { STATE.regs = (await db_getQ('registrations',where('status','==','pending'))).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)) }
   catch(e) { console.warn('registrations',e); STATE.regs=[] }
   updateRegBadge()
 }
@@ -461,6 +461,7 @@ const renderRegs = () => {
         ${row('ย้ายเข้า',r.moveIn?fmt(r.moveIn):'')}${row('ผู้พักอาศัย',r.occupants?r.occupants+' คน':'')}${row('ทะเบียนรถ',r.plate)}
         ${row('ติดต่อฉุกเฉิน',[r.emName,r.emPhone].filter(Boolean).join(' · '))}
       </div>
+      ${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(r.slip||'') ? `<div style="margin-top:10px"><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">สลิปมัดจำ (แตะเพื่อขยาย)</div><img src="${r.slip}" onclick="viewSlip(this.src)" style="max-width:160px;max-height:200px;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#000"></div>` : `<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">ไม่ได้แนบสลิป</div>`}
       <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
         <button class="btn btn-sm" onclick="rejectReg('${esc(r.id)}')">ปฏิเสธ / ลบ</button>
         <button class="btn btn-p btn-sm" onclick="approveReg('${esc(r.id)}')">อนุมัติ → เพิ่มผู้เช่า</button>
@@ -478,7 +479,14 @@ window.approveReg = (id) => {
   setVal('ci-rent',STATE.cfg.rent); setVal('ci-start',r.moveIn||today()); setVal('ci-dep-paid',STATE.cfg.dep1)
   setVal('ci-note',[r.lineId&&`LINE: ${r.lineId}`, r.occupants&&`ผู้พัก ${r.occupants} คน`, r.plate&&`รถ: ${r.plate}`, (r.emName||r.emPhone)&&`ฉุกเฉิน: ${[r.emName,r.emPhone].filter(Boolean).join(' ')}`].filter(Boolean).join(' · '))
   STATE.regApproving=id
+  if(r.slip) setVal('ci-note', val('ci-note')+' · มีสลิปมัดจำในคำขอ')
   updateDepSummary(); openModal('checkin-modal')
+}
+window.viewSlip = (src) => {
+  const o=document.createElement('div')
+  o.style.cssText='position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out'
+  o.innerHTML=`<img src="${src}" style="max-width:100%;max-height:100%;border-radius:8px">`
+  o.onclick=()=>o.remove(); document.body.appendChild(o)
 }
 window.rejectReg = async (id) => {
   const r=STATE.regs.find(x=>x.id===id); if(!r) return

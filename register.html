@@ -35,6 +35,11 @@ button.submit:disabled{opacity:.5}
 .done p{color:var(--muted);font-size:14px;line-height:1.7}
 .done .count{font-size:12px;color:var(--muted);margin-top:22px}
 .again{margin-top:20px;font:inherit;font-size:15px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 22px;cursor:pointer}
+.slip-drop{display:block;border:2px dashed var(--border);border-radius:12px;padding:22px;text-align:center;color:var(--muted);font-size:14px;cursor:pointer}
+.slip-drop:active{border-color:var(--primary)}
+.slip-prev{display:none;position:relative}
+.slip-prev img{width:100%;max-height:420px;object-fit:contain;border-radius:10px;background:#000}
+.slip-prev button{position:absolute;top:8px;right:8px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.65);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
 @media(max-width:420px){.fr{grid-template-columns:1fr}}
 </style>
 </head>
@@ -74,6 +79,14 @@ button.submit:disabled{opacity:.5}
         <div class="fg"><label>ชื่อ / ความสัมพันธ์ <b>*</b></label><input id="emName" maxlength="60" placeholder="เช่น สมศรี (แม่)"><div class="err" id="e-emName">กรุณากรอกชื่อผู้ติดต่อ</div></div>
         <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="emPhone" type="tel" inputmode="numeric" maxlength="12"><div class="err" id="e-emPhone">เบอร์โทรไม่ถูกต้อง</div></div>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>สลิปโอนเงินมัดจำ / จองห้อง</h2>
+      <label class="slip-drop" id="slip-drop" for="slip-file">📷 แตะเพื่อแนบรูปสลิป<br><span style="font-size:12px">ถ่ายรูป หรือเลือกจากอัลบั้ม · ไม่บังคับ (จ่ายเงินสดไม่ต้องแนบ)</span></label>
+      <input type="file" id="slip-file" accept="image/*" style="display:none">
+      <div class="slip-prev" id="slip-prev"><img id="slip-img" alt="สลิป"><button type="button" onclick="clearSlip()">✕ ลบรูป</button></div>
+      <div class="err" id="e-slip">อ่านรูปไม่ได้ กรุณาเลือกรูปใหม่</div>
     </div>
 
     <div class="card">
@@ -132,6 +145,42 @@ $('idCard').addEventListener('input', e => {
   e.target.value=parts.join('-')
 })
 
+// ── deposit slip: shrink on the device, store as JPEG data URL (< ~700 KB) ──
+let slipData = ''
+const shrinkImage = file => new Promise((resolve,reject) => {
+  const url = URL.createObjectURL(file), img = new Image()
+  img.onload = () => {
+    URL.revokeObjectURL(url)
+    let max = 1400, q = 0.8, out = ''
+    for(let i=0;i<8;i++){
+      const k = Math.min(1, max/Math.max(img.width,img.height))
+      const c = document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k)
+      const g = c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height)
+      out = c.toDataURL('image/jpeg', q)
+      if(out.length < 700000) return resolve(out)
+      if(q > 0.55) q -= 0.1; else max = Math.round(max*0.8)
+    }
+    out.length < 900000 ? resolve(out) : reject(new Error('too big'))
+  }
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')) }
+  img.src = url
+})
+$('slip-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if(!f) return
+  $('e-slip').style.display='none'
+  $('slip-drop').textContent='กำลังเตรียมรูป...'
+  try {
+    slipData = await shrinkImage(f)
+    $('slip-img').src = slipData; $('slip-prev').style.display='block'; $('slip-drop').style.display='none'
+  } catch { clearSlip(); $('e-slip').style.display='block' }
+  e.target.value = ''
+})
+window.clearSlip = () => {
+  slipData=''; $('slip-img').removeAttribute('src'); $('slip-prev').style.display='none'
+  $('slip-drop').style.display='block'
+  $('slip-drop').innerHTML='📷 แตะเพื่อแนบรูปสลิป<br><span style="font-size:12px">ถ่ายรูป หรือเลือกจากอัลบั้ม · ไม่บังคับ (จ่ายเงินสดไม่ต้องแนบ)</span>'
+}
+
 let sent = 0
 window.resetForm = () => {
   ;['firstName','lastName','idCard','phone','lineId','plate','emName','emPhone'].forEach(id=>$(id).value='')
@@ -139,6 +188,7 @@ window.resetForm = () => {
   $('moveIn').value = localDate()
   $('occupants').value = '1'
   $('consent').checked = false
+  clearSlip()
   document.querySelectorAll('.err').forEach(e=>e.style.display='none')
   document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'))
   $('done-view').style.display='none'; $('form-view').style.display='block'
@@ -174,7 +224,9 @@ window.submitForm = async () => {
 
   const btn=$('submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
   try {
-    await addDoc(collection(db,'registrations'), {...v, status:'pending', createdAt: serverTimestamp()})
+    const data = {...v, status:'pending', createdAt: serverTimestamp()}
+    if(slipData) data.slip = slipData
+    await addDoc(collection(db,'registrations'), data)
     sent++
     $('form-view').style.display='none'; $('done-view').style.display='block'
     $('count').textContent = kiosk ? `ส่งแล้ว ${sent} รายการในรอบนี้` : ''
