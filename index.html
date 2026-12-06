@@ -429,7 +429,7 @@ window.saveTenant = async () => {
   await logAct(room,`${fn} ${ln} เข้าพัก`)
   ;['ci-fn','ci-ln','ci-ph','ci-id','ci-note'].forEach(i=>setVal(i,''))
   if(STATE.regApproving){
-    try { await db_upd('registrations',STATE.regApproving,{status:'approved',approvedRoom:room}); await db_set('tenants',room,{regId:STATE.regApproving}) } catch(e){ console.warn(e) }
+    try { await db_upd('registrations',STATE.regApproving,{status:'approved',approvedRoom:room}); const rg=STATE.regs.find(x=>x.id===STATE.regApproving); await db_set('tenants',room,{regId:STATE.regApproving, residents:Array.isArray(rg?.others)?rg.others:[]}) } catch(e){ console.warn(e) }
     STATE.regs=STATE.regs.filter(x=>x.id!==STATE.regApproving); STATE.regApproving=null; updateRegBadge(); renderRegs()
   }
   closeModal('checkin-modal'); toast('บันทึกผู้เช่าแล้ว ✓'); renderRooms(); renderTenants(); renderDash()
@@ -460,6 +460,7 @@ const renderRegs = () => {
         ${row('เบอร์โทร',r.phone)}${row('LINE ID',r.lineId)}${row('เลขบัตร',fmtId(r.idCard))}
         ${row('ย้ายเข้า',r.moveIn?fmt(r.moveIn):'')}${row('ผู้พักอาศัย',r.occupants?r.occupants+' คน':'')}${row('ทะเบียนรถ',r.plate)}
         ${row('ติดต่อฉุกเฉิน',[r.emName,r.emPhone].filter(Boolean).join(' · '))}
+        ${(Array.isArray(r.others)?r.others:[]).map((o,i)=>row('ผู้พักคนที่ '+(i+2),[`${o.firstName||''} ${o.lastName||''}`.trim(), fmtId(o.idCard), o.phone].filter(Boolean).join(' · '))).join('')}
       </div>
       ${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(r.slip||'') ? `<div style="margin-top:10px"><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">สลิปมัดจำ (แตะเพื่อขยาย)</div><img src="${r.slip}" onclick="viewSlip(this.src)" style="max-width:160px;max-height:200px;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;background:#000"></div>` : `<div style="margin-top:8px;font-size:11px;color:var(--text-muted)">ไม่ได้แนบสลิป</div>`}
       <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
@@ -479,6 +480,7 @@ window.approveReg = (id) => {
   setVal('ci-rent',STATE.cfg.rent); setVal('ci-start',r.moveIn||today()); setVal('ci-dep-paid',STATE.cfg.dep1)
   setVal('ci-note',[r.lineId&&`LINE: ${r.lineId}`, r.occupants&&`ผู้พัก ${r.occupants} คน`, r.plate&&`รถ: ${r.plate}`, (r.emName||r.emPhone)&&`ฉุกเฉิน: ${[r.emName,r.emPhone].filter(Boolean).join(' ')}`].filter(Boolean).join(' · '))
   STATE.regApproving=id
+  if(Array.isArray(r.others) && r.others.length) setVal('ci-note', val('ci-note')+' · ผู้พักร่วม: '+r.others.map(o=>`${o.firstName} ${o.lastName} (${fmtId(o.idCard)}${o.phone?' '+o.phone:''})`).join(', '))
   if(r.slip) setVal('ci-note', val('ci-note')+' · มีสลิปมัดจำในคำขอ')
   updateDepSummary(); openModal('checkin-modal')
 }

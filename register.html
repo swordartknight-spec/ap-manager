@@ -73,6 +73,8 @@ button.submit:disabled{opacity:.5}
       <div class="fg"><label>ทะเบียนรถ (ถ้ามี)</label><input id="plate" maxlength="30" placeholder="เช่น 1กข 1234 กทม."></div>
     </div>
 
+    <div id="others"></div>
+
     <div class="card">
       <h2>ผู้ติดต่อกรณีฉุกเฉิน</h2>
       <div class="fr">
@@ -139,11 +141,33 @@ const validId = id => {
 }
 const validPhone = p => /^0\d{8,9}$/.test(p)
 
-$('idCard').addEventListener('input', e => {
-  const d=digits(e.target.value).slice(0,13)
-  const parts=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean)
-  e.target.value=parts.join('-')
-})
+const fmtIdInput = el => {
+  const d=digits(el.value).slice(0,13)
+  el.value=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean).join('-')
+}
+document.addEventListener('input', e => { if(e.target.id==='idCard' || e.target.classList.contains('o-idCard')) fmtIdInput(e.target) })
+
+// ── extra residents: one section per person beyond the main tenant ──
+const O_FIELDS = ['firstName','lastName','idCard','phone']
+const readOthers = () => [...document.querySelectorAll('.other')].map(card => Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])))
+const renderOthers = () => {
+  const keep = readOthers()
+  const n = Math.max(0, (Number($('occupants').value)||1) - 1)
+  $('others').innerHTML = Array.from({length:n}, (_,i) => {
+    const v = keep[i] || {}
+    const val = f => (v[f]||'').replace(/"/g,'&quot;')
+    return `<div class="card other">
+      <h2>ผู้พักอาศัยคนที่ ${i+2}</h2>
+      <div class="fr">
+        <div class="fg"><label>ชื่อ <b>*</b></label><input class="o-firstName" maxlength="60" value="${val('firstName')}"><div class="err">กรุณากรอกชื่อ</div></div>
+        <div class="fg"><label>นามสกุล <b>*</b></label><input class="o-lastName" maxlength="60" value="${val('lastName')}"><div class="err">กรุณากรอกนามสกุล</div></div>
+      </div>
+      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input class="o-idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
+      <div class="fg"><label>เบอร์โทร</label><input class="o-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="ถ้ามี" value="${val('phone')}"><div class="err">เบอร์โทรไม่ถูกต้อง</div></div>
+    </div>`
+  }).join('')
+}
+$('occupants').addEventListener('change', renderOthers)
 
 // ── deposit slip: shrink on the device, store as JPEG data URL (< ~700 KB) ──
 let slipData = ''
@@ -187,6 +211,7 @@ window.resetForm = () => {
   $('room').value = presetRoom || ''
   $('moveIn').value = localDate()
   $('occupants').value = '1'
+  $('others').innerHTML = ''
   $('consent').checked = false
   clearSlip()
   document.querySelectorAll('.err').forEach(e=>e.style.display='none')
@@ -215,17 +240,31 @@ window.submitForm = async () => {
     idCard: validId(v.idCard), phone: validPhone(v.phone), emName: !!v.emName, emPhone: validPhone(v.emPhone), consent: v.consent
   }
   let first = null
+  // extra residents
+  const others = readOthers().map(o => ({...o, idCard:digits(o.idCard), phone:digits(o.phone)}))
+  const seenIds = new Set([v.idCard])
+  document.querySelectorAll('.other').forEach((card,i) => {
+    const o = others[i]
+    const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idCard:validId(o.idCard) && !seenIds.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
+    seenIds.add(o.idCard)
+    for(const f of O_FIELDS){
+      const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f])
+      inp.parentElement.querySelector('.err').style.display = ok[f]?'none':'block'
+      if(!ok[f] && !first) first = inp
+    }
+  })
   for(const [k,ok] of Object.entries(checks)){
     $('e-'+k).style.display = ok?'none':'block'
     if(k!=='consent') $(k).classList.toggle('bad',!ok)
-    if(!ok && !first) first = k
+    if(!ok && !first) first = $(k)
   }
-  if(first){ $(first).scrollIntoView({behavior:'smooth',block:'center'}); return }
+  if(first){ first.scrollIntoView({behavior:'smooth',block:'center'}); return }
 
   const btn=$('submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
   try {
     const data = {...v, status:'pending', createdAt: serverTimestamp()}
     if(slipData) data.slip = slipData
+    if(others.length) data.others = others
     await addDoc(collection(db,'registrations'), data)
     sent++
     $('form-view').style.display='none'; $('done-view').style.display='block'
