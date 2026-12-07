@@ -719,7 +719,7 @@ const renderTenants = () => {
 // ════════════ BOOKING ════════════
 const renderBooking = () => {
   const vac=ALL_ROOMS.filter(r=>STATE.rooms[String(r)]?.status==='vacant')
-  $('bk-room').innerHTML=vac.map(r=>`<option value="${r}">ห้อง ${r} (ชั้น ${Math.floor(r/100)})</option>`).join('')||'<option>ไม่มีห้องว่าง</option>'
+  $('bk-room').innerHTML=vac.map(r=>`<option value="${r}">ห้อง ${r} (ชั้น ${Math.floor(r/100)})</option>`).join('')||'<option value="ไม่มีห้องว่าง">ไม่มีห้องว่าง</option>'
   setVal('bk-date',today()); setVal('bk-dep1',STATE.cfg.dep1)
   const dep2=(STATE.cfg.deposit||9000)-(STATE.cfg.dep1||4500)+(STATE.cfg.rent||4500)
   $('dep1-show').textContent='฿'+money(STATE.cfg.dep1); $('dep2-show').textContent='฿'+money(dep2)
@@ -1514,7 +1514,7 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
             <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">แจ้งงานซ่อมใหม่</div>
             <div class="card"><div class="cb">
               <div class="fg"><label class="fl">ห้อง</label><select class="fi" id="rp-room"></select></div>
-              <div class="fr"><div class="fg"><label class="fl">ประเภท</label><select class="fi" id="rp-type"><option>ประปา</option><option>ไฟฟ้า</option><option>แอร์</option><option>เฟอร์นิเจอร์</option><option>ประตู/หน้าต่าง</option><option>อื่นๆ</option></select></div><div class="fg"><label class="fl">ความเร่งด่วน</label><select class="fi" id="rp-urgency"><option value="low">ปกติ</option><option value="mid">ด่วน</option><option value="high">ฉุกเฉิน</option></select></div></div>
+              <div class="fr"><div class="fg"><label class="fl">ประเภท</label><select class="fi" id="rp-type"><option value="ประปา">ประปา</option><option value="ไฟฟ้า">ไฟฟ้า</option><option value="แอร์">แอร์</option><option value="เฟอร์นิเจอร์">เฟอร์นิเจอร์</option><option value="ประตู/หน้าต่าง">ประตู/หน้าต่าง</option><option value="อื่นๆ">อื่นๆ</option></select></div><div class="fg"><label class="fl">ความเร่งด่วน</label><select class="fi" id="rp-urgency"><option value="low">ปกติ</option><option value="mid">ด่วน</option><option value="high">ฉุกเฉิน</option></select></div></div>
               <div class="fg"><label class="fl">รายละเอียด</label><textarea class="fi" id="rp-desc" rows="3" placeholder="อธิบายปัญหา..."></textarea></div>
               <div class="fg"><label class="fl">ช่างที่รับผิดชอบ</label><div id="tech-pills" style="margin-bottom:6px"></div><div class="fr"><input class="fi" id="rp-tech-name" placeholder="ชื่อช่าง"><input class="fi" id="rp-tech-ph" placeholder="เบอร์โทร"></div><button class="btn btn-sm" style="margin-top:6px" onclick="saveTech()">+ บันทึกช่างนี้</button></div>
               <button class="btn btn-p" onclick="saveRepair()">แจ้งงานซ่อม</button>
@@ -1717,5 +1717,6 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
 </div></div>
 
 <script type="module" src="extra.js?v=3"></script>
+<script type="module" src="i18n.js?v=1"></script>
 </body>
 </html>

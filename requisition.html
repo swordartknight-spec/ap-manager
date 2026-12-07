@@ -68,8 +68,8 @@ const db = getFirestore(app)
 const $ = id => document.getElementById(id)
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const FLOORS = {1:[101,102],2:[201,202,203,204,205,206,207,208,209,210,211,212,213,214,215],3:[301,302,303,304,305,306,307,308,309,310,311,312,313,314,315],4:[401,402,403,404,405,406,407,408,409,410,411,412,413,414,415]}
-$('place').innerHTML = '<option value="">เลือก</option><option>ส่วนกลาง</option><option>ห้องเก็บของ</option><option>หน้าตึก / ลานจอดรถ</option>' +
-  Object.entries(FLOORS).map(([f,rs])=>`<optgroup label="ชั้น ${f}">${rs.map(r=>`<option>ห้อง ${r}</option>`).join('')}</optgroup>`).join('')
+$('place').innerHTML = '<option value="">เลือก</option><option value="ส่วนกลาง">ส่วนกลาง</option><option value="ห้องเก็บของ">ห้องเก็บของ</option><option value="หน้าตึก / ลานจอดรถ">หน้าตึก / ลานจอดรถ</option>' +
+  Object.entries(FLOORS).map(([f,rs])=>`<optgroup label="ชั้น ${f}">${rs.map(r=>`<option value="ห้อง ${r}">ห้อง ${r}</option>`).join('')}</optgroup>`).join('')
 try { $('requester').value = localStorage.getItem('rq-name') || '' } catch {}
 
 let ITEMS = []
@@ -104,5 +104,6 @@ window.send = async () => {
   finally { btn.disabled=false; btn.textContent='ส่งใบเบิก' }
 }
 </script>
+<script type="module" src="i18n.js?v=1"></script>
 </body>
 </html>
