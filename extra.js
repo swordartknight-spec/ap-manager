@@ -357,7 +357,7 @@ const rqWhen = r => r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString('t
 const reqUrl = () => new URL('requisition.html', location.href.split('?')[0].split('#')[0]).toString()
 EXTRA.renders.stock = async () => {
   $('stock-page').innerHTML = `<div class="tab-bar">${[['stock', 'สต็อกคงเหลือ'], ['pending', 'ใบเบิกรออนุมัติ'], ['history', 'ประวัติใบเบิก']].map(([k, l]) => `<div class="tab ${ST.tab === k ? 'active' : ''}" onclick="ST_tab('${k}')">${l}${k === 'pending' ? ` <span id="st-pn"></span>` : ''}</div>`).join('')}
-    <div style="margin-left:auto;display:flex;gap:6px;align-items:center"><button class="btn btn-sm" onclick="stLink()">🔗 ลิงก์ใบเบิกสำหรับช่าง</button></div></div><div id="st-body">กำลังโหลด...</div>`
+    <div style="margin-left:auto;display:flex;gap:6px;align-items:center"><a class="btn btn-p btn-sm" href="requisition.html" target="_blank">📝 เขียนใบเบิก</a><button class="btn btn-sm owner-only" onclick="stLink()">🔗 ลิงก์ใบเบิกสำหรับช่าง</button></div></div><div id="st-body">กำลังโหลด...</div>`
   await Promise.all([loadStock(), loadRqs()]); stDraw()
 }
 window.ST_tab = t => { ST.tab = t; EXTRA.renders.stock() }
@@ -366,10 +366,10 @@ const stDraw = () => {
   const b = $('rq-badge'); if (b) { b.style.display = pend.length ? 'inline' : 'none'; b.textContent = pend.length }
   if (ST.tab === 'stock') {
     const low = ST.items.filter(i => Number(i.qty) <= Number(i.min || 0)).length
-    $('st-body').innerHTML = `<div class="fbar"><button class="btn btn-p btn-sm" onclick="stEdit()">+ เพิ่มรายการอะไหล่</button>${low ? `<span style="color:var(--danger);font-size:12px">⚠ ใกล้หมด ${low} รายการ</span>` : ''}</div>
-      <div class="card tbl-wrap"><table class="xb"><thead><tr><th>หมวด</th><th>รายการ</th><th>หน่วย</th><th>คงเหลือ</th><th>ขั้นต่ำ</th><th>ราคา/หน่วย</th><th>ที่เก็บ</th><th></th></tr></thead><tbody>
-      ${ST.items.map(i => `<tr class="${Number(i.qty) <= Number(i.min || 0) ? 'low' : ''}"><td>${esc(i.cat || '')}</td><td>${esc(i.name)}</td><td>${esc(i.unit || '')}</td><td class="n" style="font-weight:700;color:${Number(i.qty) <= Number(i.min || 0) ? 'var(--danger)' : '#fff'}">${money(i.qty)}</td><td class="n">${money(i.min || 0)}</td><td class="n">${i.cost ? money(i.cost) : ''}</td><td>${esc(i.loc || '')}</td>
-        <td style="white-space:nowrap"><button class="btn btn-xs" onclick="stIn('${i.id}')">+ รับเข้า</button> <button class="btn btn-xs" onclick="stEdit('${i.id}')">แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px">ยังไม่มีรายการ · กด "+ เพิ่มรายการอะไหล่"</td></tr>'}
+    $('st-body').innerHTML = `<div class="fbar"><button class="btn btn-p btn-sm owner-only" onclick="stEdit()">+ เพิ่มรายการอะไหล่</button>${low ? `<span style="color:var(--danger);font-size:12px">⚠ ใกล้หมด ${low} รายการ</span>` : ''}</div>
+      <div class="card tbl-wrap"><table class="xb"><thead><tr><th>หมวด</th><th>รายการ</th><th>หน่วย</th><th>คงเหลือ</th><th>ขั้นต่ำ</th><th class="owner-only">ราคา/หน่วย</th><th>ที่เก็บ</th><th class="owner-only"></th></tr></thead><tbody>
+      ${ST.items.map(i => `<tr class="${Number(i.qty) <= Number(i.min || 0) ? 'low' : ''}"><td>${esc(i.cat || '')}</td><td>${esc(i.name)}</td><td>${esc(i.unit || '')}</td><td class="n" style="font-weight:700;color:${Number(i.qty) <= Number(i.min || 0) ? 'var(--danger)' : '#fff'}">${money(i.qty)}</td><td class="n">${money(i.min || 0)}</td><td class="n owner-only">${i.cost ? money(i.cost) : ''}</td><td>${esc(i.loc || '')}</td>
+        <td class="owner-only" style="white-space:nowrap"><button class="btn btn-xs" onclick="stIn('${i.id}')">+ รับเข้า</button> <button class="btn btn-xs" onclick="stEdit('${i.id}')">แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px">ยังไม่มีรายการ · กด "+ เพิ่มรายการอะไหล่"</td></tr>'}
       </tbody></table></div>`
     return
   }
@@ -383,7 +383,7 @@ const stDraw = () => {
       <div style="font-size:12.5px;margin-bottom:6px">สถานที่: <b>${esc(r.place || '-')}</b> · เหตุผล: ${esc(r.reason || '')}</div>
       <table class="xb" style="width:auto;min-width:320px">${lines}</table>
       ${r.status !== 'pending' ? `<div style="font-size:11px;color:var(--text-muted);margin-top:6px">${r.status === 'approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'} ${r.decidedAt?.toDate ? r.decidedAt.toDate().toLocaleString('th-TH') : ''}${r.rejectNote ? ' · ' + esc(r.rejectNote) : ''}</div>` : ''}
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">${ST.tab === 'pending' ? `<button class="btn btn-sm" onclick="rqReject('${r.id}')">ไม่อนุมัติ</button><button class="btn btn-p btn-sm" onclick="rqApprove('${r.id}')">✓ อนุมัติ · ตัดสต็อก</button>` : ''}<button class="btn btn-sm" onclick="rqPrint('${r.id}')">🖨 พิมพ์ใบเบิก</button></div></div>`
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">${ST.tab === 'pending' ? (window.isStaff?.() ? '<span style="font-size:12px;color:var(--text-muted)">รอเจ้าของอนุมัติ</span>' : `<button class="btn btn-sm" onclick="rqReject('${r.id}')">ไม่อนุมัติ</button><button class="btn btn-p btn-sm" onclick="rqApprove('${r.id}')">✓ อนุมัติ · ตัดสต็อก</button>`) : ''}<button class="btn btn-sm" onclick="rqPrint('${r.id}')">🖨 พิมพ์ใบเบิก</button></div></div>`
   }).join('') || `<div class="card" style="padding:30px;text-align:center;color:var(--text-muted)">${ST.tab === 'pending' ? 'ไม่มีใบเบิกรออนุมัติ' : 'ยังไม่มีประวัติ'}</div>`
 }
 // add / edit item
