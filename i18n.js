@@ -162,13 +162,13 @@ function doNode(n) {
     const want = lang === 'my' ? tr(o) : o
     if (n.nodeValue !== want) n.nodeValue = want
   } else if (n.nodeType === 1) {
-    if (SKIP.has(n.nodeName) || n.hasAttribute('data-noi18n')) return
+    if ((SKIP.has(n.nodeName) && n.nodeName !== 'TEXTAREA') || n.hasAttribute('data-noi18n')) return
     for (const a of ATTRS) if (n.hasAttribute(a)) {
       const key = '__' + a; let o = n[key]; const cur = n.getAttribute(a)
       if (o === undefined || (cur !== o && cur !== tr(o))) { o = cur; n[key] = o }
       if (HAS_TH.test(o)) { const want = lang === 'my' ? tr(o) : o; if (cur !== want) n.setAttribute(a, want) }
     }
-    for (const c of n.childNodes) doNode(c)
+    if (n.nodeName !== 'TEXTAREA') for (const c of n.childNodes) doNode(c)
   }
 }
 function applyAll() {
