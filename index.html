@@ -76,6 +76,7 @@ const loadAll = async () => {
   await loadRegs()
   await seedMeters()
   hide('loading-overlay')
+  try { window.EXTRA?.onLoad?.() } catch(e){ console.warn(e) }
   renderPage()
 }
 
@@ -307,7 +308,8 @@ window.navTo = (page) => {
   document.querySelectorAll('.ni').forEach(n=>n.classList.toggle('active',n.dataset.page===page))
   document.querySelectorAll('.page').forEach(p=>p.style.display='none')
   const el=$(page+'-page'); if(el) el.style.display='block'
-  $('page-title').textContent=PAGE_TITLES[page]||page
+  $('page-title').textContent=PAGE_TITLES[page]||window.EXTRA?.titles?.[page]||page
+  if(window.EXTRA?.actions?.[page]) setTimeout(()=>{ $('topbar-actions').innerHTML=window.EXTRA.actions[page] },0)
   const acts=$('topbar-actions'); acts.innerHTML=''
   if(['rooms','tenants'].includes(page)) acts.innerHTML=`<button class="btn btn-p btn-sm" onclick="openCheckin()">+ เพิ่มผู้เช่า</button>`
   if(page==='registrations') acts.innerHTML=`<button class="btn btn-sm" onclick="loadRegs().then(renderRegs)">↻ รีเฟรช</button><button class="btn btn-p btn-sm" onclick="openRegLink()">🔗 ลิงก์จองห้อง / QR</button>`
@@ -321,6 +323,7 @@ window.navTo = (page) => {
 }
 
 const renderPage = () => {
+  if(window.EXTRA?.renders?.[STATE.page]) return window.EXTRA.renders[STATE.page]()
   const renders = {dashboard:renderDash,rooms:renderRooms,tenants:renderTenants,booking:renderBooking,meter:renderMeter,billing:renderBilling,repair:renderRepair,history:renderHistory,announce:renderAnn,settings:renderSettings,registrations:renderRegs}
   if(renders[STATE.page]) renders[STATE.page]()
 }
@@ -1211,6 +1214,10 @@ window.importExcel = async (event) => {
 // ════════════ MODAL HELPERS ════════════
 window.openModal = (id) => { const el=$(id); if(el) el.style.display='flex' }
 window.closeModal = (id) => { const el=$(id); if(el) el.style.display='none' }
+
+// ════════════ SHARED WITH extra.js ════════════
+window.APP = { STATE, $, val, setVal, toast, money, esc, fmt, today, MONTHS_TH, FLOORS, ALL_ROOMS, getMonthOpts, openModal:(id)=>window.openModal(id), closeModal:(id)=>window.closeModal(id), navTo:(p)=>window.navTo(p), logAct }
+window.dispatchEvent(new Event('app-ready'))
 </script>
 <style>
 :root{--bg:#0f1117;--surface:#181c27;--surface2:#1e2334;--surface3:#252a3d;--border:#2d3348;--border2:#3d4460;--primary:#6c63ff;--primary-dim:#3d3880;--accent:#00d4aa;--accent-dim:#005544;--warn:#f59e0b;--warn-dim:#44300a;--danger:#ef4444;--danger-dim:#4a1010;--info-dim:#1a2e5a;--text:#e8eaf0;--text-muted:#7c85a0;--text-dim:#4a5270;--green:#22c55e;--green-dim:#0d3320;--font:'IBM Plex Sans Thai',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace;}
@@ -1709,5 +1716,6 @@ select.fi option{background:var(--surface2);}textarea.fi{resize:vertical;}
   <div class="mf"><button class="btn" onclick="closeModal('accept-modal')">ยกเลิก</button><button class="btn btn-p" onclick="confirmAccept()">รับงาน</button></div>
 </div></div>
 
+<script type="module" src="extra.js"></script>
 </body>
 </html>
