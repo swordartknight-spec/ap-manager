@@ -100,8 +100,10 @@ EXTRA.renders.mgrid = async () => {
     </div>
     <div class="xsub">พิมพ์ <b>ครั้งนี้ (End)</b> ทีละห้อง กด Enter ไปห้องถัดไป · <b>ครั้งก่อน (Begin)</b> ดึงจากเดือนก่อนให้อัตโนมัติ แก้ได้ (เช่น เปลี่ยนมิเตอร์) · ช่องสีแดง = หน่วยติดลบ ตรวจอีกครั้ง</div>
     <div id="mg-body">กำลังโหลด...</div>`
-  await mgLoad(); mgDraw()
+  if (MG.loaded !== MG.month) await mgLoad()
+  mgDraw()
 }
+window.addEventListener('beforeunload', e => { if (MG.dirty) { e.preventDefault(); e.returnValue = '' } })
 const mgLoad = async () => {
   const cur = await loadMeters(MG.month), prev = await loadMeters(prevKey(MG.month))
   MG.begin = {}; MG.end = {}
@@ -113,7 +115,7 @@ const mgLoad = async () => {
       MG.begin[k + id] = b; MG.end[k + id] = e
     }
   }
-  MG.dirty = false
+  MG.dirty = false; MG.loaded = MG.month
 }
 const mgGrid = (title, sub, cell) => {
   const maxCols = Math.max(...FLOOR_ORDER.map(f => ROOMS_BY_FLOOR(f).length))
@@ -135,8 +137,8 @@ const mgDraw = () => {
 }
 window.mgSet = el => { const v = num(el.value); MG[el.dataset.g][MG.kind + el.dataset.id] = v; el.classList.add('ch'); MG.dirty = true; clearTimeout(MG.t); MG.t = setTimeout(() => { const a = document.activeElement; const sel = a?.dataset?.id ? `[data-g="${a.dataset.g}"][data-id="${a.dataset.id}"]` : null; mgDraw(); if (sel) $('mg-body').querySelector('input' + sel)?.focus() }, 600) }
 window.mgKey = (ev, el) => { if (ev.key !== 'Enter') return; ev.preventDefault(); el.dispatchEvent(new Event('change')); const all = [...$('mg-body').querySelectorAll(`input[data-g="${el.dataset.g}"]`)]; const i = all.indexOf(el); all[i + 1]?.focus(); all[i + 1]?.select() }
-window.mgKind = async k => { MG.kind = k; EXTRA.renders.mgrid() }
-window.mgMonth = async m => { if (MG.dirty && !confirm('ยังไม่ได้บันทึก เปลี่ยนเดือนเลย?')) return EXTRA.renders.mgrid(); MG.month = m; EXTRA.renders.mgrid() }
+window.mgKind = async k => { MG.kind = k; await EXTRA.renders.mgrid() }
+window.mgMonth = async m => { if (MG.dirty && !confirm('ยังไม่ได้บันทึก เปลี่ยนเดือนเลย?')) return EXTRA.renders.mgrid(); MG.month = m; MG.loaded = null; await EXTRA.renders.mgrid() }
 window.mgSave = async () => {
   let n = 0
   for (const f of FLOOR_ORDER) for (const r of ROOMS_BY_FLOOR(f)) {
