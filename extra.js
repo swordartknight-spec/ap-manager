@@ -311,7 +311,7 @@ const bankGuess = () => {
   const find = re => head.findIndex(c => re.test(c))
   const ncol = Math.max(...rows.map(r => r.length))
   const dateCol = Math.max(0, find(/วันที่|date|เวลา/i) >= 0 ? find(/วันที่|date|เวลา/i) : [...Array(ncol).keys()].find(i => rows.slice(hi + 1, hi + 6).some(r => parseDate(r[i]))) ?? 0)
-  YR.cols = { start: hi + 1, date: dateCol, amt: find(/เข้าบัญชี|ฝาก|deposit|credit|จำนวนเงินเข้า/i), desc: find(/คำอธิบาย|รายการ|description|detail/i) }
+  YR.cols = { start: hi + 1, date: dateCol, amt: find(/เข้าบัญชี|ฝาก|deposit|credit|จำนวนเงินเข้า/i), desc: [find(/คำอธิบาย|description|detail/i), head.findIndex((c, i) => /รายการ/.test(c) && !/วันที่|เวลา/.test(c))].find(i => i >= 0) ?? -1 }
   YR.ncol = ncol; bankCols()
 }
 const bankCols = () => {
