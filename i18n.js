@@ -147,7 +147,7 @@ const tr = s => s.replace(RE, m => MY[m] ?? m)
 const HAS_TH = /[฀-๿]/
 
 let lang = 'th'
-try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang') || 'th' } catch {}
+try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'my' || q === 'th') localStorage.setItem('lang', q); lang = q || localStorage.getItem('lang') || 'th' } catch {}
 const ORIG = new WeakMap()      // text node / element → original Thai
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT'])
 const ATTRS = ['placeholder', 'title']
