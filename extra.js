@@ -491,14 +491,27 @@ window.printContract = async (regId, room) => {
     const sigImg = /^data:image\/png;base64,/.test(h?.signature || '') ? h.signature : ''
     w.document.open(); w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>สัญญาเช่า ห้อง ${esc(room)} · ${esc(people[0].firstName || '')}</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>
-@page{size:A4;margin:16mm 16mm 14mm}body{font-family:'Sarabun',sans-serif;font-size:15px;line-height:1.85;color:#000;max-width:780px;margin:0 auto;padding:20px}
-h1{text-align:center;font-size:21px;margin:0 0 14px}.r{text-align:right}.f{display:inline-block;border-bottom:1px dotted #000;text-align:center;padding:0 4px;line-height:1.3}
-p{margin:0 0 6px;text-indent:40px;text-align:justify}.pp{margin:2px 0 6px}.pb{page-break-before:always}.pn{text-align:center;margin-bottom:8px}
-.sg{display:flex;justify-content:flex-end;align-items:flex-end;gap:10px;margin-top:26px}.sg .ln{display:inline-block;width:230px;border-bottom:1px dotted #000;height:46px;text-align:center}.sg img{max-height:46px;max-width:220px}
-.sn{text-align:right;margin-right:62px}.bar{position:sticky;top:0;background:#fff8d6;border:1px solid #e6c84a;padding:8px 12px;border-radius:8px;margin-bottom:14px;font-size:13px}
-.bar button{font:inherit;padding:4px 14px;margin-left:8px;cursor:pointer}@media print{.bar{display:none}body{padding:0}}</style></head><body>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#e9e9e9;font-family:'Sarabun',sans-serif;color:#000}
+.page{width:210mm;height:297mm;margin:10mm auto;padding:16mm 17mm 14mm;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);overflow:hidden;position:relative;font-size:var(--fs,11.5pt);line-height:var(--lh,1.6)}
+h1{text-align:center;font-size:1.45em;margin:0 0 .5em}
+.r{text-align:right}
+.f{display:inline-block;border-bottom:1px dotted #000;text-align:center;padding:0 3px;line-height:1.25}
+p{margin:0 0 .35em;text-indent:2.6em;text-align:justify}
+.pp{margin:0 0 .35em}
+.pn{text-align:center;margin-bottom:.4em}
+.sg{display:flex;justify-content:flex-end;align-items:flex-end;gap:10px;margin-top:1.2em}
+.sg .ln{display:inline-block;width:60mm;border-bottom:1px dotted #000;height:12mm;text-align:center}
+.sg img{max-height:12mm;max-width:58mm}
+.sn{text-align:right;margin-right:16mm}
+.warn{position:absolute;left:0;right:0;bottom:0;background:#ffe0e0;color:#a00;font:12px sans-serif;text-align:center;padding:3px;display:none}
+.bar{position:sticky;top:0;z-index:5;background:#fff8d6;border-bottom:1px solid #e6c84a;padding:8px 12px;font:13px 'Sarabun',sans-serif;text-align:center}
+.bar button{font:inherit;padding:4px 14px;margin-left:8px;cursor:pointer}
+@media print{body{background:#fff}.bar,.warn{display:none!important}.page{margin:0;box-shadow:none;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}}</style></head><body>
 <div class="bar">ตรวจ / แก้ข้อความได้โดยคลิกที่ตัวหนังสือ แล้วกด <button onclick="print()">🖨 พิมพ์ / บันทึก PDF</button></div>
-<div contenteditable="true">
+<div class="page" contenteditable="true">
 <h1>สัญญาเช่าห้องเพื่อพักอาศัย</h1>
 <div class="r">สัญญาฉบับนี้ทำขึ้นที่ บริษัทพิธานทองจำกัด<br>วันที่ ${f(S.d, 50)} เดือน ${f(S.m, 130)} พ.ศ. ${f(S.y, 80)}</div>
 <p>สัญญานี้ทำขึ้นระหว่างบริษัทพิธานทองจำกัด โดย นางวรงรอง รมยานนท์ ผู้ได้รับมอบอำนาจจากบริษัทฯ ซึ่งต่อไปในสัญญานี้เรียกว่า ผู้ให้เช่า ฝ่ายหนึ่ง กับ บุคคลดังต่อไปนี้</p>
@@ -509,7 +522,8 @@ ${people.map(person).join('')}
 <p>ข้อ 3. ผู้เช่ายินดีชำระ ค่าไฟฟ้า ค่าน้ำประปา ในอัตราที่ผู้ให้เช่ากำหนด โดยผู้เช่าต้องชำระพร้อมกับค่าเช่าใน ข้อ 2.</p>
 <p>ข้อ 4. ผู้เช่าต้องรับผิดชอบ เปลี่ยนหลอดไฟ สายฉีดชำระ ก๊อกวาล์ว และค่าใช้จ่ายอื่นๆที่อาจเกิดขึ้นจากการกระทำของผู้เช่าตลอดระยะเวลาของสัญญาเช่าฉบับนี้</p>
 <p>ข้อ 5. คู่สัญญาตกลงกันว่า การเช่าตามสัญญานี้เป็นการเช่าใช้เฉพาะภายในห้องที่เช่า ส่วนด้านนอกของห้องเป็นสิทธิของผู้ให้เช่าที่จะใช้เพื่อการอื่นอย่างใดก็ได้ และผู้เช่าจะต้องอำนวยความสะดวกในการที่ผู้ให้เช่าจะใช้ประโยชน์นอกห้องที่เช่าดังกล่าว</p>
-<div class="pb"></div><div class="pn">- 2 -</div>
+<div class="warn">ข้อความยาวเกินหน้า ลองลบบรรทัดว่าง</div></div>
+<div class="page" contenteditable="true"><div class="pn">- 2 -</div>
 <p>ข้อ 6. หากทรัพย์สินของผู้เช่าและผู้พักอาศัยในพื้นที่ให้เช่า สูญหาย หรือเกิดความสูญเสียอันเนื่องมาจาก ไฟไหม้ ไฟช็อต น้ำท่วม ฝนตก พายุ ฯลฯ หรือ ผู้เช่าตกลงที่จะไม่เรียกร้องค่าความเสียหาย หรือความสูญเสียจากผู้ให้เช่า</p>
 <p>ข้อ 7. ผู้เช่าต้องไม่นำสินค้า สิ่งของ หรือ วัสดุที่ผิดกฎหมาย หรืออันตรายเข้ามาใช้,เก็บไว้,แจกจ่าย หากผู้ให้เช่าพิจารณาเห็นว่าสิ่งของหรือวัตถุใดๆไม่สมควรอยู่ในพื้นที่ให้เช่า ผู้เช่าต้องขนย้ายสิ่งของนั้นๆออกจากพื้นที่ให้เช่าทันทีด้วยค่าใช้จ่ายของผู้เช่าเอง</p>
 <p>ข้อ 8. ห้ามไม่ให้ผู้เช่านำพื้นที่ให้เช่าทั้งหมด หรือบางส่วนไปปล่อยเช่า หรือโอนสิทธิการเช่าให้แก่บุคคลอื่น และห้ามผู้เช่านำพื้นที่ให้เช่าตามสัญญานี้ไปประกอบกิจการอันผิดต่อกฎหมาย ศีลธรรม และ ขนบธรรมเนียม หรือทำให้ห้องใกล้เคียงได้รับความเดือดร้อนโดยเด็ดขาด</p>
@@ -519,6 +533,13 @@ ${people.map(person).join('')}
 ${sig('ผู้ให้เช่า', 'วรงรอง รมยานนท์')}
 ${people.map((p, i) => sig('ผู้เช่า', `${p.firstName || ''} ${p.lastName || ''}`.trim(), i === 0 ? sigImg : '')).join('')}
 ${sig('พยาน', '')}
-</div></body></html>`); w.document.close()
+<div class="warn">ข้อความยาวเกินหน้า ลองลบบรรทัดว่าง</div></div>
+<script>
+function fit(){ document.querySelectorAll('.page').forEach(pg=>{ let fs=11.5, lh=1.6; const set=()=>{pg.style.setProperty('--fs',fs+'pt');pg.style.setProperty('--lh',lh)}; set()
+  while(pg.scrollHeight>pg.clientHeight+1 && (fs>10 || lh>1.4)){ if(lh>1.45) lh=+(lh-0.05).toFixed(2); else fs=+(fs-0.25).toFixed(2); set() }
+  pg.querySelector('.warn').style.display = pg.scrollHeight>pg.clientHeight+1 ? 'block' : 'none'; pg.dataset.fs=fs; pg.dataset.lh=lh }) }
+document.fonts.ready.then(fit); window.addEventListener('beforeprint', fit)
+let t; document.addEventListener('input', ()=>{ clearTimeout(t); t=setTimeout(fit,400) })
+<\/script></body></html>`); w.document.close()
   } catch (e) { console.error(e); w.document.body.innerHTML = 'โหลดข้อมูลสัญญาไม่สำเร็จ: ' + esc(e.message) }
 }
