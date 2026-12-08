@@ -524,7 +524,7 @@ window.printContract = async (regId, room) => {
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{background:#e6e6e6;font-family:'Sarabun',sans-serif;color:#111}
-.page{word-break:keep-all;overflow-wrap:anywhere;width:210mm;height:297mm;margin:10mm auto;padding:18mm 20mm 24mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden;font-size:var(--fs,11.5pt);line-height:1.55}
+.page{overflow-wrap:anywhere;width:210mm;height:297mm;margin:10mm auto;padding:18mm 20mm 24mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden;font-size:var(--fs,11.5pt);line-height:1.55}
 .body{height:100%;overflow:hidden}
 .foot{position:absolute;left:20mm;right:20mm;bottom:10mm;border-top:.6pt solid #999;padding-top:2.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#555}
 .letterhead{text-align:center;border-bottom:1.4pt solid #111;padding-bottom:2.5mm;margin-bottom:5mm}
@@ -545,6 +545,7 @@ table.party .v{border:0;padding:0}
 .cl{display:flex;gap:2.5mm;margin:0 0 2.2mm;text-align:justify}
 .cl .no{flex:0 0 13mm;font-weight:700}
 .cl .tx{flex:1}
+.nw{white-space:nowrap}
 .closing{margin-top:3mm}
 .sigs{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin-top:8mm}
 .sig{text-align:center;font-size:.95em}
@@ -578,6 +579,10 @@ function paginate(){
   }
   const n=host.children.length; [...host.children].forEach((pg,i)=>{ pg.querySelector('.pno').textContent='หน้า '+(i+1)+'/'+n; pg.querySelector('.lbl').textContent=LABEL; pg.dataset.fs=fs })
 }
+// keep each space-separated Thai phrase on one line (Chrome otherwise splits words like บริษัทฯ)
+function lockPhrases(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[]; let n; while(n=w.nextNode()){ if(/[\u0E00-\u0E7F]/.test(n.nodeValue) && !n.parentNode.closest('.nw,td,.sig')) nodes.push(n) }
+  for(const t of nodes){ const f=document.createDocumentFragment(); for(const part of t.nodeValue.split(/(\s+)/)){ if(!part) continue; if(/\s/.test(part) || part.length>34 || !/[\u0E00-\u0E7F]/.test(part)) f.appendChild(document.createTextNode(part)); else { const s=document.createElement('span'); s.className='nw'; s.textContent=part; f.appendChild(s) } } t.parentNode.replaceChild(f,t) } }
+lockPhrases(document.getElementById('src'))
 document.fonts.ready.then(paginate)
 let tm; document.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if([...document.querySelectorAll('.page .body')].some(b=>b.scrollHeight>b.clientHeight+1)) paginate() },900) })
 window.addEventListener('beforeprint', paginate)
