@@ -580,8 +580,8 @@ function paginate(){
   const n=host.children.length; [...host.children].forEach((pg,i)=>{ pg.querySelector('.pno').textContent='หน้า '+(i+1)+'/'+n; pg.querySelector('.lbl').textContent=LABEL; pg.dataset.fs=fs })
 }
 // keep each space-separated Thai phrase on one line (Chrome otherwise splits words like บริษัทฯ)
-function lockPhrases(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[]; let n; while(n=w.nextNode()){ if(/[\u0E00-\u0E7F]/.test(n.nodeValue) && !n.parentNode.closest('.nw,td,.sig')) nodes.push(n) }
-  for(const t of nodes){ const f=document.createDocumentFragment(); for(const part of t.nodeValue.split(/(\\s+)/)){ if(!part) continue; if(/\\s/.test(part) || part.length>34 || !/[\u0E00-\u0E7F]/.test(part)) f.appendChild(document.createTextNode(part)); else { const s=document.createElement('span'); s.className='nw'; s.textContent=part; f.appendChild(s) } } t.parentNode.replaceChild(f,t) } }
+function lockPhrases(root){ const W=/(บริษัทฯ|ฯลฯ)/; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[]; let n; while(n=w.nextNode()){ if(W.test(n.nodeValue) && !n.parentNode.closest('.nw')) nodes.push(n) }
+  for(const t of nodes){ const f=document.createDocumentFragment(); for(const part of t.nodeValue.split(W)){ if(!part) continue; if(W.test(part)){ const s=document.createElement('span'); s.className='nw'; s.textContent=part; f.appendChild(s) } else f.appendChild(document.createTextNode(part)) } t.parentNode.replaceChild(f,t) } }
 lockPhrases(document.getElementById('src'))
 document.fonts.ready.then(paginate)
 let tm; document.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if([...document.querySelectorAll('.page .body')].some(b=>b.scrollHeight>b.clientHeight+1)) paginate() },900) })
