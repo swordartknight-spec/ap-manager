@@ -524,7 +524,7 @@ window.printContract = async (regId, room) => {
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{background:#e6e6e6;font-family:'Sarabun',sans-serif;color:#111}
-.page{width:210mm;height:297mm;margin:10mm auto;padding:18mm 20mm 24mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden;font-size:var(--fs,11.5pt);line-height:1.55}
+.page{word-break:keep-all;overflow-wrap:anywhere;width:210mm;height:297mm;margin:10mm auto;padding:18mm 20mm 24mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden;font-size:var(--fs,11.5pt);line-height:1.55}
 .body{height:100%;overflow:hidden}
 .foot{position:absolute;left:20mm;right:20mm;bottom:10mm;border-top:.6pt solid #999;padding-top:2.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#555}
 .letterhead{text-align:center;border-bottom:1.4pt solid #111;padding-bottom:2.5mm;margin-bottom:5mm}
@@ -533,7 +533,7 @@ body{background:#e6e6e6;font-family:'Sarabun',sans-serif;color:#111}
 h1{text-align:center;font-size:1.5em;font-weight:700;margin:0 0 4mm;letter-spacing:.3px}
 .meta{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4mm;font-size:.95em}
 .r{text-align:right}
-p{margin:0 0 2.5mm;text-indent:10mm;text-align:justify;text-justify:inter-character}
+p{margin:0 0 2.5mm;text-indent:10mm;text-align:justify}
 .v{font-weight:600;border-bottom:.6pt solid #333;padding:0 1.2mm}
 .blank{display:inline-block;border-bottom:.6pt dotted #333;height:1.1em;vertical-align:baseline}
 table.party{width:100%;border-collapse:collapse;margin:0 0 2.5mm;font-size:.93em}
@@ -542,7 +542,7 @@ table.party td{border:.6pt solid #888;padding:1mm 2.5mm;vertical-align:top}
 table.party td.k{width:28mm;color:#444;background:#fafafa;white-space:nowrap}
 table.party td.val{width:auto}
 table.party .v{border:0;padding:0}
-.cl{display:flex;gap:2.5mm;margin:0 0 2.2mm;text-align:justify;text-justify:inter-character}
+.cl{display:flex;gap:2.5mm;margin:0 0 2.2mm;text-align:justify}
 .cl .no{flex:0 0 13mm;font-weight:700}
 .cl .tx{flex:1}
 .closing{margin-top:3mm}
