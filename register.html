@@ -95,13 +95,20 @@ button.submit:disabled{opacity:.5}
         <div class="fg"><label>ชื่อ <b>*</b></label><input id="firstName" maxlength="60" autocomplete="given-name"><div class="err" id="e-firstName">กรุณากรอกชื่อ</div></div>
         <div class="fg"><label>นามสกุล <b>*</b></label><input id="lastName" maxlength="60" autocomplete="family-name"><div class="err" id="e-lastName">กรุณากรอกนามสกุล</div></div>
       </div>
-      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input id="idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x"><div class="err" id="e-idCard">เลขบัตรไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง</div></div>
+      <div class="fr">
+        <div class="fg"><label>ประเภทบัตร <b>*</b></label><select id="idType"><option value="thai">บัตรประชาชน</option><option value="pink">บัตรชมพู / บัตรไม่มีสัญชาติไทย</option><option value="passport">พาสปอร์ต</option><option value="other">บัตรอื่นๆ</option></select></div>
+        <div class="fg"><label>เลขที่บัตร <b>*</b></label><input id="idCard" maxlength="20" autocapitalize="characters" placeholder="x-xxxx-xxxxx-xx-x"><div class="err" id="e-idCard">เลขบัตรไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง</div></div>
+      </div>
       <div id="ph-main"></div>
       <div class="fr">
         <div class="fg"><label>เบอร์โทร <b>*</b></label><input id="phone" type="tel" inputmode="numeric" maxlength="12" placeholder="08xxxxxxxx"><div class="err" id="e-phone">เบอร์โทรไม่ถูกต้อง</div></div>
         <div class="fg"><label>LINE ID</label><input id="lineId" maxlength="60" autocapitalize="off"></div>
       </div>
       <div class="fg"><label>ทะเบียนรถ (ถ้ามี)</label><input id="plate" maxlength="30" placeholder="เช่น 1กข 1234 กทม."></div>
+    </div>
+    <div class="card">
+      <h2>ที่อยู่ตามบัตร และที่ทำงาน (ใช้ทำสัญญาเช่า)</h2>
+      <div id="addr-main"></div>
     </div>
     <div id="others"></div>
     <div class="card">
@@ -257,12 +264,30 @@ window.copyStep2 = async () => { const t=$('d1-link').textContent; try { await n
 // ══════════ STEP 2 ══════════
 document.addEventListener('input', e => {
   if(e.target.id==='idCard' || e.target.classList.contains('o-idCard')){
+    const tSel = e.target.id==='idCard' ? $('idType') : e.target.closest('.other').querySelector('.o-idType')
+    if(!isNum13(tSel.value)){ e.target.value = cleanDoc(tSel.value, e.target.value); return }
     const d=digits(e.target.value).slice(0,13)
     e.target.value=[d.slice(0,1),d.slice(1,5),d.slice(5,10),d.slice(10,12),d.slice(12,13)].filter(Boolean).join('-')
   }
 })
-const O_FIELDS = ['firstName','lastName','idCard','phone']
-const readOthers = () => [...document.querySelectorAll('.other')].map(card => Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])))
+const ADDR = ['houseNo','moo','subdistrict','district','province','work','workPhone']
+const ADDR_REQ = ['houseNo','subdistrict','district','province']
+const addrHTML = (pre, v={}) => { const val=f=>(v[f]||'').replace(/"/g,'&quot;'); return `
+  <div class="fr"><div class="fg"><label>บ้านเลขที่ <b>*</b></label><input class="${pre}houseNo" maxlength="40" value="${val('houseNo')}"><div class="err">กรุณากรอกบ้านเลขที่</div></div>
+    <div class="fg"><label>หมู่ที่</label><input class="${pre}moo" maxlength="20" value="${val('moo')}"></div></div>
+  <div class="fr"><div class="fg"><label>ตำบล / แขวง <b>*</b></label><input class="${pre}subdistrict" maxlength="60" value="${val('subdistrict')}"><div class="err">กรุณากรอกตำบล / แขวง</div></div>
+    <div class="fg"><label>อำเภอ / เขต <b>*</b></label><input class="${pre}district" maxlength="60" value="${val('district')}"><div class="err">กรุณากรอกอำเภอ / เขต</div></div></div>
+  <div class="fg"><label>จังหวัด / ประเทศ <b>*</b></label><input class="${pre}province" maxlength="60" value="${val('province')}"><div class="err">กรุณากรอกจังหวัด</div></div>
+  <div class="fr"><div class="fg"><label>สถานที่ทำงาน</label><input class="${pre}work" maxlength="80" value="${val('work')}"></div>
+    <div class="fg"><label>โทรศัพท์ที่ทำงาน</label><input class="${pre}workPhone" type="tel" inputmode="numeric" maxlength="12" value="${val('workPhone')}"></div></div>` }
+const readAddr = (root, pre) => Object.fromEntries(ADDR.map(f => [f, (root.querySelector('.'+pre+f)?.value||'').trim()]))
+const checkAddr = (root, pre, mark) => { for(const f of ADDR_REQ){ const inp=root.querySelector('.'+pre+f); const ok=!!inp.value.trim(); inp.classList.toggle('bad',!ok); inp.parentElement.querySelector('.err').style.display=ok?'none':'block'; mark(inp,ok) } }
+const isNum13 = t => t==='thai' || t==='pink'
+const validDoc = (t, n) => isNum13(t) ? validId(n) : /^[A-Z0-9]{5,20}$/.test(n)
+const cleanDoc = (t, n) => isNum13(t) ? digits(n) : n.toUpperCase().replace(/[^A-Z0-9]/g,'')
+const ID_OPTS = `<option value="thai">บัตรประชาชน</option><option value="pink">บัตรชมพู / บัตรไม่มีสัญชาติไทย</option><option value="passport">พาสปอร์ต</option><option value="other">บัตรอื่นๆ</option>`
+const O_FIELDS = ['firstName','lastName','idType','idCard','phone']
+const readOthers = () => [...document.querySelectorAll('.other')].map(card => ({ ...Object.fromEntries(O_FIELDS.map(f => [f, card.querySelector('.o-'+f).value.trim()])), sameAddr: card.querySelector('.o-same')?.checked !== false, ...readAddr(card, 'oa-') }))
 const idHint = '🪪 แตะเพื่อถ่ายรูปบัตร หรือเลือกจากอัลบั้ม'
 const renderOthers = () => {
   const keep = readOthers()
@@ -275,9 +300,14 @@ const renderOthers = () => {
         <div class="fg"><label>ชื่อ <b>*</b></label><input class="o-firstName" maxlength="60" value="${val('firstName')}"><div class="err">กรุณากรอกชื่อ</div></div>
         <div class="fg"><label>นามสกุล <b>*</b></label><input class="o-lastName" maxlength="60" value="${val('lastName')}"><div class="err">กรุณากรอกนามสกุล</div></div>
       </div>
-      <div class="fg"><label>เลขบัตรประชาชน (13 หลัก) <b>*</b></label><input class="o-idCard" inputmode="numeric" maxlength="17" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
+      <div class="fr">
+        <div class="fg"><label>ประเภทบัตร <b>*</b></label><select class="o-idType">${ID_OPTS.replace(`value="${v.idType||'thai'}"`, `value="${v.idType||'thai'}" selected`)}</select></div>
+        <div class="fg"><label>เลขที่บัตร <b>*</b></label><input class="o-idCard" maxlength="20" autocapitalize="characters" placeholder="x-xxxx-xxxxx-xx-x" value="${val('idCard')}"><div class="err">เลขบัตรไม่ถูกต้อง หรือซ้ำกับคนอื่น</div></div>
+      </div>
       ${photoHTML('o'+i, 'รูปบัตรประชาชน (ด้านหน้า)', 'id', idHint)}
       <div class="fg"><label>เบอร์โทร</label><input class="o-phone" type="tel" inputmode="numeric" maxlength="12" placeholder="ถ้ามี" value="${val('phone')}"><div class="err">เบอร์โทรไม่ถูกต้อง</div></div>
+      <label class="consent" style="margin:4px 0 12px"><input type="checkbox" class="o-same" ${v.sameAddr===false?'':'checked'} onchange="this.closest('.other').querySelector('.o-addr').style.display=this.checked?'none':'block'"><span>ที่อยู่และที่ทำงานเดียวกับผู้เช่าหลัก</span></label>
+      <div class="o-addr" style="display:${v.sameAddr===false?'block':'none'}">${addrHTML('oa-', v)}</div>
     </div>`
   }).join('')
   refreshPhotos()
@@ -288,27 +318,33 @@ if(bookingId){
     $('title').textContent='ข้อมูลผู้พักอาศัย'; stepTo(2,[1]); show('step2')
     $('s2-code').textContent = codeOf(bookingId)
     $('ph-main').innerHTML = photoHTML('main', 'รูปบัตรประชาชน (ด้านหน้า)', 'id', idHint)
+    $('addr-main').innerHTML = addrHTML('ma-')
+    $('idType').addEventListener('change', () => { $('idCard').value=''; $('idCard').placeholder = isNum13($('idType').value) ? 'x-xxxx-xxxxx-xx-x' : 'A1234567' })
+    document.addEventListener('change', e => { if(e.target.classList.contains('o-idType')){ const i=e.target.closest('.other').querySelector('.o-idCard'); i.value=''; i.placeholder = isNum13(e.target.value) ? 'x-xxxx-xxxxx-xx-x' : 'A1234567' } })
     $('occupants').addEventListener('change', renderOthers)
   }
 }
 window.submitResidents = async () => {
   const v = { occupants:Number($('occupants').value)||1, firstName:$('firstName').value.trim(), lastName:$('lastName').value.trim(),
-    idCard:digits($('idCard').value), phone:digits($('phone').value), lineId:$('lineId').value.trim(), plate:$('plate').value.trim(),
+    idType:$('idType').value, idCard:cleanDoc($('idType').value, $('idCard').value), phone:digits($('phone').value), lineId:$('lineId').value.trim(), plate:$('plate').value.trim(),
     emName:$('emName').value.trim(), emPhone:digits($('emPhone').value), consent:$('consent').checked }
   let firstBad = null
   const mark = (el, ok) => { if(!ok && !firstBad) firstBad = el; return ok }
   mark($('firstName'), fieldErr('firstName', !!v.firstName))
   mark($('lastName'), fieldErr('lastName', !!v.lastName))
-  mark($('idCard'), fieldErr('idCard', validId(v.idCard)))
+  mark($('idCard'), fieldErr('idCard', validDoc(v.idType, v.idCard)))
+  checkAddr($('addr-main'), 'ma-', mark)
+  Object.assign(v, readAddr($('addr-main'), 'ma-')); v.workPhone = digits(v.workPhone)
   const mainPh = $('ph-main').querySelector('.ph'); mark(mainPh, photoErr(mainPh, !!PHOTOS.main, 'กรุณาแนบรูปบัตรประชาชน'))
   mark($('phone'), fieldErr('phone', validPhone(v.phone)))
-  const others = readOthers().map(o => ({...o, idCard:digits(o.idCard), phone:digits(o.phone)}))
+  const others = readOthers().map(o => ({...o, idCard:cleanDoc(o.idType, o.idCard), phone:digits(o.phone), workPhone:digits(o.workPhone||'')}))
   const seen = new Set([v.idCard])
   document.querySelectorAll('.other').forEach((card,i) => {
     const o = others[i]
-    const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idCard:validId(o.idCard) && !seen.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
+    const ok = { firstName:!!o.firstName, lastName:!!o.lastName, idType:true, idCard:validDoc(o.idType, o.idCard) && !seen.has(o.idCard), phone:!o.phone || validPhone(o.phone) }
+    if(!o.sameAddr) checkAddr(card, 'oa-', mark)
     seen.add(o.idCard)
-    for(const f of O_FIELDS){ const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f]); inp.parentElement.querySelector('.err').style.display = ok[f]?'none':'block'; mark(inp, ok[f]) }
+    for(const f of O_FIELDS){ if(f==='idType') continue; const inp=card.querySelector('.o-'+f); inp.classList.toggle('bad',!ok[f]); inp.parentElement.querySelector('.err').style.display = ok[f]?'none':'block'; mark(inp, ok[f]) }
     const ph = card.querySelector('.ph'); mark(ph, photoErr(ph, !!PHOTOS['o'+i], 'กรุณาแนบรูปบัตรประชาชน'))
   })
   mark($('emName'), fieldErr('emName', !!v.emName))
@@ -319,7 +355,7 @@ window.submitResidents = async () => {
   const btn=$('r-submit'); btn.disabled=true; btn.textContent='กำลังส่ง...'
   try {
     await updateDoc(doc(db,'registrations',bookingId), {
-      ...v, idPhoto:PHOTOS.main, others: others.map((o,i)=>({...o, idPhoto:PHOTOS['o'+i]})),
+      ...v, idPhoto:PHOTOS.main, others: others.map((o,i)=>{ const x={...o, idPhoto:PHOTOS['o'+i]}; if(o.sameAddr) for(const f of ADDR) x[f]=v[f]; return x }),
       status:'submitted', submittedAt:serverTimestamp()
     })
     show('step2',false); show('done2'); stepTo(3,[1,2]); window.scrollTo(0,0)
@@ -331,6 +367,6 @@ window.submitResidents = async () => {
   } finally { btn.disabled=false; btn.textContent='ส่งข้อมูลผู้พัก' }
 }
 </script>
-<script type="module" src="i18n.js?v=5"></script>
+<script type="module" src="i18n.js?v=6"></script>
 </body>
 </html>
