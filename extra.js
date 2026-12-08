@@ -467,8 +467,10 @@ const bahtText = n => {
 }
 const parts = iso => { const [y, m, d] = String(iso || '').split('-').map(Number); return y ? { d, m: TH_MONTH[m - 1], y: y + 543 } : { d: '', m: '', y: '' } }
 const addYear = iso => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y + 1, m - 1, d - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
-const ID_LABEL = { thai: 'บัตรประชาชน', pink: 'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย', passport: 'หนังสือเดินทาง', other: 'บัตร' }
+const ID_LABEL = { thai: 'บัตรประจำตัวประชาชน', pink: 'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย', passport: 'หนังสือเดินทาง', other: 'บัตร' }
 const fmtDoc = (t, n) => (t || 'thai') === 'thai' || t === 'pink' ? String(n || '').replace(/^(\d)(\d{4})(\d{5})(\d{2})(\d)$/, '$1-$2-$3-$4-$5') : (n || '')
+const LESSOR = { company: 'บริษัท พิธานทอง จำกัด', rep: 'นางวรงรอง รมยานนท์', repSign: 'วรงรอง รมยานนท์', addr: 'อาคารเลขที่ 267/42 ซอยเสริมสุข ถนนประชาชื่น แขวงจตุจักร เขตจตุจักร กรุงเทพมหานคร' }
+
 window.printContract = async (regId, room) => {
   if (window.isStaff?.()) return toast('เฉพาะเจ้าของ', 'error')
   const w = window.open('', '_blank'); if (!w) return toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์', 'error')
@@ -482,64 +484,103 @@ window.printContract = async (regId, room) => {
     const start = t?.startDateRaw || h?.date || reg.moveIn || localDate(), signed = h?.date || localDate()
     const people = regId ? [{ ...reg }, ...(reg.others || [])] : [{ firstName: t?.name || '', lastName: '', idType: 'thai', idCard: t?.idCard, phone: t?.phone }, ...((t?.residents) || [])]
     const S = parts(signed), A = parts(start), B = parts(addYear(start))
-    const f = (v, w = 160) => `<span class="f" style="min-width:${w}px">${esc(v ?? '')}</span>`
-    const person = (p, i) => `<div class="pp">${i + 1} ${f(`${p.firstName || ''} ${p.lastName || ''}`.trim(), 260)} ผู้ถือบัตร ${f(ID_LABEL[p.idType] || 'บัตรประชาชน', 120)} เลขที่ ${f(fmtDoc(p.idType, p.idCard), 170)}<br>
-      อยู่บ้านเลขที่ ${f(p.houseNo, 80)} หมู่ที่ ${f(p.moo, 40)} ตำบล/แขวง ${f(p.subdistrict, 150)} อำเภอ/เขต ${f(p.district, 150)}<br>
-      จังหวัด ${f(p.province, 140)} โทรศัพท์ ${f(p.phone, 130)} สถานที่ทำงาน ${f(p.work, 190)}<br>
-      โทรศัพท์ ${f(p.workPhone, 150)}${i === people.length - 1 ? ` ผู้ติดต่อในกรณีฉุกเฉิน ${f(reg.emName, 170)} โทรศัพท์ ${f(reg.emPhone, 130)}` : ''}</div>`
-    const sig = (label, name, img) => `<div class="sg"><span>ลงชื่อ</span><span class="ln">${img ? `<img src="${img}">` : ''}</span><span>${label}</span></div><div class="sn">( ${f(name, 220)} )</div>`
+    const code = regId ? String(regId).slice(-6).toUpperCase() : ''
+    const fullName = p => `${p.firstName || ''} ${p.lastName || ''}`.trim()
+    // filled value: bold with a solid underline; empty → dotted space for handwriting
+    const v = (x, w = 28) => (x ?? '') !== '' ? `<span class="v">${esc(x)}</span>` : `<span class="blank" style="min-width:${w}mm"></span>`
+    const addr = p => [p.houseNo && `เลขที่ ${p.houseNo}`, p.moo && `หมู่ ${p.moo}`, p.subdistrict && `ตำบล/แขวง ${p.subdistrict}`, p.district && `อำเภอ/เขต ${p.district}`, p.province && `จังหวัด ${p.province}`].filter(Boolean).join(' ')
+    const party = (p, i) => `<table class="party blk"><tr><th colspan="4">ผู้เช่าคนที่ ${i + 1}</th></tr>
+      <tr><td class="k">ชื่อ-นามสกุล</td><td class="val">${v(fullName(p), 50)}</td><td class="k">ผู้ถือบัตร</td><td class="val">${esc(ID_LABEL[p.idType] || ID_LABEL.thai)}<br>เลขที่ ${v(fmtDoc(p.idType, p.idCard), 40)}</td></tr>
+      <tr><td class="k">ที่อยู่ตามบัตร</td><td class="val" colspan="3">${v(addr(p), 120)}</td></tr>
+      <tr><td class="k">โทรศัพท์</td><td class="val">${v(p.phone, 35)}</td><td class="k">สถานที่ทำงาน</td><td class="val">${v(p.work, 40)}${p.workPhone ? `<br>โทร. ${esc(p.workPhone)}` : ''}</td></tr></table>`
+    const emergency = `<table class="party blk"><tr><td class="k">ผู้ติดต่อในกรณีฉุกเฉิน</td><td class="val">${v(reg.emName, 50)}</td><td class="k">โทรศัพท์</td><td class="val">${v(reg.emPhone, 35)}</td></tr></table>`
     const sigImg = /^data:image\/png;base64,/.test(h?.signature || '') ? h.signature : ''
-    w.document.open(); w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>สัญญาเช่า ห้อง ${esc(room)} · ${esc(people[0].firstName || '')}</title>
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>
+    const sig = (role, name, img = '') => `<div class="sig blk"><div class="line">${img ? `<img src="${img}">` : ''}</div><div class="nm">( ${name ? esc(name) : '<span class="blank" style="min-width:50mm"></span>'} )</div><div class="role">${role}</div><div class="dt">วันที่ ......../......../........</div></div>`
+    const C = (n, body) => `<div class="cl blk"><span class="no">ข้อ ${n}.</span><div class="tx">${body}</div></div>`
+    const blocks = [
+      `<div class="letterhead blk"><div class="co">${LESSOR.company}</div><div class="ad">${LESSOR.addr}</div></div>`,
+      `<h1 class="blk">สัญญาเช่าห้องเพื่อพักอาศัย</h1>`,
+      `<div class="meta blk"><div>ห้องเลขที่ <b>${esc(room)}</b>${code ? ` &nbsp;·&nbsp; เลขที่อ้างอิง <b>${code}</b>` : ''}</div><div class="r">สัญญาฉบับนี้ทำขึ้นที่ ${LESSOR.company}<br>วันที่ ${v(S.d, 10)} เดือน ${v(S.m, 25)} พ.ศ. ${v(S.y, 15)}</div></div>`,
+      `<p class="blk">สัญญานี้ทำขึ้นระหว่าง${LESSOR.company.replace('บริษัท ', 'บริษัท')} โดย ${LESSOR.rep} ผู้ได้รับมอบอำนาจจากบริษัทฯ ซึ่งต่อไปในสัญญานี้เรียกว่า <b>“ผู้ให้เช่า”</b> ฝ่ายหนึ่ง กับ บุคคลดังต่อไปนี้</p>`,
+      ...people.map(party), emergency,
+      `<p class="blk">ซึ่งต่อไปในสัญญานี้เรียกว่า <b>“ผู้เช่า”</b> อีกฝ่ายหนึ่ง ผู้เช่า และ ผู้ให้เช่า ได้ตกลงทำสัญญากันดังนี้</p>`,
+      C(1, `ผู้ให้เช่าตกลงให้เช่า และผู้เช่าตกลงเช่าที่พักอาศัยห้องหมายเลข ${v(room, 15)} ณ ${LESSOR.addr} พร้อมด้วยทรัพย์อันเป็นส่วนควบ อุปกรณ์ ไฟฟ้า ประปา และเครื่องสุขภัณฑ์ต่างๆ อันได้ติดตรึงตรา ณ สถานที่เช่าดังกล่าว มีกำหนดระยะเวลาเช่าอย่างน้อย 12 เดือน โดยนับตั้งแต่วันที่ ${v(A.d, 10)} เดือน ${v(A.m, 25)} พ.ศ. ${v(A.y, 15)} ถึงวันที่ ${v(B.d, 10)} เดือน ${v(B.m, 25)} พ.ศ. ${v(B.y, 15)}`),
+      C(2, `ผู้เช่าตกลงชำระค่าเช่าในอัตราเดือนละ ${v(money(rent), 20)} บาท (${v(bahtText(rent), 50)}) ให้แก่ผู้ให้เช่า โดยผู้เช่าต้องชำระให้แก่ผู้ให้เช่าเป็นการล่วงหน้าภายในวันที่ 5 ของแต่ละเดือน โดยโอนค่าเช่าผ่านทางบัญชีธนาคารตามที่ผู้ให้เช่ากำหนดไว้ หากล่าช้าเกินกำหนดดังกล่าวผู้เช่ายินดีให้ผู้ให้เช่าปรับเป็นเงินวันละ 100 บาท (หนึ่งร้อยบาทถ้วน) ตั้งแต่วันที่ 1 จนถึงวันที่ได้ชำระเงินเรียบร้อย เพื่อเป็นประกันการปฏิบัติตามสัญญาผู้เช่าได้วางเงินประกันให้ไว้แก่ผู้ให้เช่าเป็นเงิน ${v(money(dep), 20)} บาท (${v(bahtText(dep), 50)}) เงินจำนวนนี้ผู้ให้เช่าจะคืนให้แก่ผู้เช่า เมื่อผู้เช่าย้ายออก โดยไม่มีภาระติดค้างใดๆ อยู่กับผู้ให้เช่า และมีการบอกเลิกสัญญาเช่าเป็นลายลักษณ์อักษรล่วงหน้าอย่างน้อย 30 วัน`),
+      C(3, `ผู้เช่ายินดีชำระ ค่าไฟฟ้า ค่าน้ำประปา ในอัตราที่ผู้ให้เช่ากำหนด โดยผู้เช่าต้องชำระพร้อมกับค่าเช่าใน ข้อ 2.`),
+      C(4, `ผู้เช่าต้องรับผิดชอบ เปลี่ยนหลอดไฟ สายฉีดชำระ ก๊อกวาล์ว และค่าใช้จ่ายอื่นๆ ที่อาจเกิดขึ้นจากการกระทำของผู้เช่าตลอดระยะเวลาของสัญญาเช่าฉบับนี้`),
+      C(5, `คู่สัญญาตกลงกันว่า การเช่าตามสัญญานี้เป็นการเช่าใช้เฉพาะภายในห้องที่เช่า ส่วนด้านนอกของห้องเป็นสิทธิของผู้ให้เช่าที่จะใช้เพื่อการอื่นอย่างใดก็ได้ และผู้เช่าจะต้องอำนวยความสะดวกในการที่ผู้ให้เช่าจะใช้ประโยชน์นอกห้องที่เช่าดังกล่าว`),
+      C(6, `หากทรัพย์สินของผู้เช่าและผู้พักอาศัยในพื้นที่ให้เช่า สูญหาย หรือเกิดความสูญเสียอันเนื่องมาจาก ไฟไหม้ ไฟช็อต น้ำท่วม ฝนตก พายุ ฯลฯ หรือ ผู้เช่าตกลงที่จะไม่เรียกร้องค่าความเสียหาย หรือความสูญเสียจากผู้ให้เช่า`),
+      C(7, `ผู้เช่าต้องไม่นำสินค้า สิ่งของ หรือ วัสดุที่ผิดกฎหมาย หรืออันตรายเข้ามาใช้, เก็บไว้, แจกจ่าย หากผู้ให้เช่าพิจารณาเห็นว่าสิ่งของหรือวัตถุใดๆ ไม่สมควรอยู่ในพื้นที่ให้เช่า ผู้เช่าต้องขนย้ายสิ่งของนั้นๆ ออกจากพื้นที่ให้เช่าทันทีด้วยค่าใช้จ่ายของผู้เช่าเอง`),
+      C(8, `ห้ามไม่ให้ผู้เช่านำพื้นที่ให้เช่าทั้งหมด หรือบางส่วนไปปล่อยเช่า หรือโอนสิทธิการเช่าให้แก่บุคคลอื่น และห้ามผู้เช่านำพื้นที่ให้เช่าตามสัญญานี้ไปประกอบกิจการอันผิดต่อกฎหมาย ศีลธรรม และ ขนบธรรมเนียม หรือทำให้ห้องใกล้เคียงได้รับความเดือดร้อนโดยเด็ดขาด`),
+      C(9, `ห้ามผู้เช่าทำการดัดแปลง ต่อเติม รื้อถอน ตอกติดตรึง ตกแต่งถาวร เจาะรูกำแพง พื้น และ เครื่องใช้ต่างๆ หรือกระทำการใดๆ ต่อห้องเช่าไม่ว่าบางส่วน หรือ ทั้งหมด เว้นแต่ผู้เช่าจะได้รับความยินยอมเป็นหนังสือจากผู้ให้เช่าก่อน`),
+      C(10, `ในกรณีที่ผู้เช่าผิดสัญญาข้อใดข้อหนึ่งในสัญญาฉบับนี้ หรือสัญญาฉบับนี้เป็นอันต้องยกเลิก ผู้เช่ายินยอมให้ผู้ให้เช่าระงับการจ่ายกระแสไฟฟ้า น้ำประปา และยึดพื้นที่ให้เช่าคืนได้ทันที และริบเงินประกันตามสัญญาเช่า ข้อ 2. ทั้งหมด โดยผู้เช่าต้องขนย้ายทรัพย์สิน และบริวารออกไปจากพื้นที่ให้เช่าด้วยค่าใช้จ่ายของผู้เช่าเอง หากผู้เช่าไม่สามารถปฏิบัติตามได้ผู้เช่ายินยอมให้ผู้ให้เช่า หรือผู้แทนของผู้ให้เช่าเข้าไปในห้องเช่าเพื่อขนสัมภาระของผู้เช่าออกจากห้องเช่าโดยมิต้องบอกกล่าวล่วงหน้าไม่ว่าผู้เช่าจะอยู่ด้วยในขณะนั้นหรือไม่ก็ตาม ทั้งนี้ผู้เช่าจะไม่สามารถนำการกระทำดังกล่าวของผู้ให้เช่า หรือตัวแทนของผู้ให้เช่าไปฟ้องร้องแจ้งความดำเนินคดีในทางแพ่ง หรือทางอาญาในข้อหาบุกรุก ทำลายทรัพย์สิน หรือก่อเหตุแห่งการละเมิดสิทธิส่วนบุคคล อีกทั้งไม่ตัดสิทธิของผู้ให้เช่าที่จะเรียกร้องค่าเสียหายต่างๆ อันเกิดจากความผิดของผู้เช่า`),
+      `<p class="blk closing">คู่สัญญาทั้งสองฝ่ายได้อ่านข้อความในสัญญานี้แล้วเห็นว่าถูกต้องตรงตามเจตนารมณ์แห่งตน พร้อมทั้งได้ตรวจสอบอุปกรณ์อำนวยความสะดวกต่างๆ ภายในห้องแล้วว่าทุกอย่างอยู่ในสภาพดีใช้งานได้ และเมื่อเลิกสัญญาผู้เช่าจะต้องคืนห้องให้อยู่ในสภาพดังเดิม จึงได้ลงลายมือชื่อไว้ต่อหน้าพยานเป็นสำคัญ ณ วัน เดือน ปี ดังกล่าวข้างต้น</p>`,
+      `<div class="sigs blk">${sig('ผู้ให้เช่า', LESSOR.repSign)}${people.map((p, i) => sig('ผู้เช่า', fullName(p), i === 0 ? sigImg : '')).join('')}${sig('พยาน', '')}</div>`
+    ]
+    const footer = `ผู้เช่า ลงชื่อย่อ ............ &nbsp;&nbsp; ผู้ให้เช่า ลงชื่อย่อ ............`
+    w.document.open(); w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>สัญญาเช่า ห้อง ${esc(room)} · ${esc(fullName(people[0]))}</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{background:#e9e9e9;font-family:'Sarabun',sans-serif;color:#000}
-.page{width:210mm;height:297mm;margin:10mm auto;padding:16mm 17mm 14mm;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);overflow:hidden;position:relative;font-size:var(--fs,11.5pt);line-height:var(--lh,1.6)}
-h1{text-align:center;font-size:1.45em;margin:0 0 .5em}
+body{background:#e6e6e6;font-family:'Sarabun',sans-serif;color:#111}
+.page{width:210mm;height:297mm;margin:10mm auto;padding:18mm 20mm 24mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);position:relative;overflow:hidden;font-size:var(--fs,11.5pt);line-height:1.55}
+.body{height:100%;overflow:hidden}
+.foot{position:absolute;left:20mm;right:20mm;bottom:10mm;border-top:.6pt solid #999;padding-top:2.5mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#555}
+.letterhead{text-align:center;border-bottom:1.4pt solid #111;padding-bottom:2.5mm;margin-bottom:5mm}
+.letterhead .co{font-size:1.35em;font-weight:700;letter-spacing:.5px}
+.letterhead .ad{font-size:.82em;color:#444}
+h1{text-align:center;font-size:1.5em;font-weight:700;margin:0 0 4mm;letter-spacing:.3px}
+.meta{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4mm;font-size:.95em}
 .r{text-align:right}
-.f{display:inline-block;border-bottom:1px dotted #000;text-align:center;padding:0 3px;line-height:1.25}
-p{margin:0 0 .35em;text-indent:2.6em;text-align:justify}
-.pp{margin:0 0 .35em}
-.pn{text-align:center;margin-bottom:.4em}
-.sg{display:flex;justify-content:flex-end;align-items:flex-end;gap:10px;margin-top:1.2em}
-.sg .ln{display:inline-block;width:60mm;border-bottom:1px dotted #000;height:12mm;text-align:center}
-.sg img{max-height:12mm;max-width:58mm}
-.sn{text-align:right;margin-right:16mm}
-.warn{position:absolute;left:0;right:0;bottom:0;background:#ffe0e0;color:#a00;font:12px sans-serif;text-align:center;padding:3px;display:none}
+p{margin:0 0 2.5mm;text-indent:10mm;text-align:justify;text-justify:inter-character}
+.v{font-weight:600;border-bottom:.6pt solid #333;padding:0 1.2mm}
+.blank{display:inline-block;border-bottom:.6pt dotted #333;height:1.1em;vertical-align:baseline}
+table.party{width:100%;border-collapse:collapse;margin:0 0 2.5mm;font-size:.93em}
+table.party th{background:#efefef;text-align:left;font-weight:700;padding:1mm 2.5mm;border:.6pt solid #888}
+table.party td{border:.6pt solid #888;padding:1mm 2.5mm;vertical-align:top}
+table.party td.k{width:28mm;color:#444;background:#fafafa;white-space:nowrap}
+table.party td.val{width:auto}
+table.party .v{border:0;padding:0}
+.cl{display:flex;gap:2.5mm;margin:0 0 2.2mm;text-align:justify;text-justify:inter-character}
+.cl .no{flex:0 0 13mm;font-weight:700}
+.cl .tx{flex:1}
+.closing{margin-top:3mm}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:7mm 14mm;margin-top:8mm}
+.sig{text-align:center;font-size:.95em}
+.sig .line{height:13mm;border-bottom:.6pt solid #333;margin:0 6mm 1.5mm;display:flex;align-items:flex-end;justify-content:center}
+.sig .line img{max-height:12mm;max-width:100%}
+.sig .role{font-weight:700}
+.sig .dt{font-size:.85em;color:#555}
 .bar{position:sticky;top:0;z-index:5;background:#fff8d6;border-bottom:1px solid #e6c84a;padding:8px 12px;font:13px 'Sarabun',sans-serif;text-align:center}
 .bar button{font:inherit;padding:4px 14px;margin-left:8px;cursor:pointer}
-@media print{body{background:#fff}.bar,.warn{display:none!important}.page{margin:0;box-shadow:none;page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}}</style></head><body>
-<div class="bar">ตรวจ / แก้ข้อความได้โดยคลิกที่ตัวหนังสือ แล้วกด <button onclick="print()">🖨 พิมพ์ / บันทึก PDF</button></div>
-<div class="page" contenteditable="true">
-<h1>สัญญาเช่าห้องเพื่อพักอาศัย</h1>
-<div class="r">สัญญาฉบับนี้ทำขึ้นที่ บริษัทพิธานทองจำกัด<br>วันที่ ${f(S.d, 50)} เดือน ${f(S.m, 130)} พ.ศ. ${f(S.y, 80)}</div>
-<p>สัญญานี้ทำขึ้นระหว่างบริษัทพิธานทองจำกัด โดย นางวรงรอง รมยานนท์ ผู้ได้รับมอบอำนาจจากบริษัทฯ ซึ่งต่อไปในสัญญานี้เรียกว่า ผู้ให้เช่า ฝ่ายหนึ่ง กับ บุคคลดังต่อไปนี้</p>
-${people.map(person).join('')}
-<p>ซึ่งต่อไปในสัญญานี้เรียกว่า ผู้เช่า อีกฝ่ายหนึ่ง ผู้เช่า และ ผู้ให้เช่า ได้ตกลงทำสัญญากันดังนี้</p>
-<p>ข้อ 1. ผู้ให้เช่าตกลงให้เช่า และผู้เช่าตกลงเช่าที่พักอาศัยห้องหมายเลข ${f(room, 70)} ณ.อาคารเลขที่ 267/42 ซอยเสริมสุข ถนนประชาชื่น แขวงจตุจักร เขตจตุจักร กรุงเทพมหานคร พร้อมด้วยทรัพย์อันเป็นส่วนควบ อุปกรณ์ ไฟฟ้า ประปา และเครื่องสุขภัณฑ์ต่างๆ อันได้ติดตรึงตรา ณ.สถานที่เช่าดังกล่าว มีกำหนดระยะเวลาเช่าอย่างน้อย 12 เดือน โดยนับตั้งแต่วันที่ ${f(A.d, 40)} เดือน ${f(A.m, 110)} พ.ศ. ${f(A.y, 70)} ถึงวันที่ ${f(B.d, 40)} เดือน ${f(B.m, 110)} พ.ศ. ${f(B.y, 70)}</p>
-<p>ข้อ 2. ผู้เช่าตกลงชำระค่าเช่าในอัตราเดือนละ ${f(money(rent), 90)} บาท ( ${f(bahtText(rent), 260)} ) ให้แก่ผู้ให้เช่า โดยผู้เช่าต้องชำระให้แก่ผู้ให้เช่าเป็นการล่วงหน้าภายในวันที่ 5 ของแต่ละเดือน โดยโอนค่าเช่าผ่านทางบัญชีธนาคารตามที่ผู้ให้เช่ากำหนดไว้ หากล่าช้าเกินกำหนดดังกล่าวผู้เช่ายินดีให้ผู้ให้เช่าปรับเป็นเงินวันละ 100 บาท (หนึ่งร้อยบาทถ้วน) ตั้งแต่วันที่ 1 จนถึงวันที่ได้ชำระเงินเรียบร้อย เพื่อเป็นประกันการปฏิบัติตามสัญญาผู้เช่าได้วางเงินประกันให้ไว้แก่ผู้ให้เช่าเป็นเงิน ${f(money(dep), 90)} บาท ( ${f(bahtText(dep), 260)} ) เงินจำนวนนี้ผู้ให้เช่าจะคืนให้แก่ผู้เช่า เมื่อผู้เช่าย้ายออก โดยไม่มีภาระติดค้างใดๆอยู่กับผู้ให้เช่า และมีการบอกเลิกสัญญาเช่าเป็นลายลักษณ์อักษรล่วงหน้าอย่างน้อย 30 วัน</p>
-<p>ข้อ 3. ผู้เช่ายินดีชำระ ค่าไฟฟ้า ค่าน้ำประปา ในอัตราที่ผู้ให้เช่ากำหนด โดยผู้เช่าต้องชำระพร้อมกับค่าเช่าใน ข้อ 2.</p>
-<p>ข้อ 4. ผู้เช่าต้องรับผิดชอบ เปลี่ยนหลอดไฟ สายฉีดชำระ ก๊อกวาล์ว และค่าใช้จ่ายอื่นๆที่อาจเกิดขึ้นจากการกระทำของผู้เช่าตลอดระยะเวลาของสัญญาเช่าฉบับนี้</p>
-<p>ข้อ 5. คู่สัญญาตกลงกันว่า การเช่าตามสัญญานี้เป็นการเช่าใช้เฉพาะภายในห้องที่เช่า ส่วนด้านนอกของห้องเป็นสิทธิของผู้ให้เช่าที่จะใช้เพื่อการอื่นอย่างใดก็ได้ และผู้เช่าจะต้องอำนวยความสะดวกในการที่ผู้ให้เช่าจะใช้ประโยชน์นอกห้องที่เช่าดังกล่าว</p>
-<div class="warn">ข้อความยาวเกินหน้า ลองลบบรรทัดว่าง</div></div>
-<div class="page" contenteditable="true"><div class="pn">- 2 -</div>
-<p>ข้อ 6. หากทรัพย์สินของผู้เช่าและผู้พักอาศัยในพื้นที่ให้เช่า สูญหาย หรือเกิดความสูญเสียอันเนื่องมาจาก ไฟไหม้ ไฟช็อต น้ำท่วม ฝนตก พายุ ฯลฯ หรือ ผู้เช่าตกลงที่จะไม่เรียกร้องค่าความเสียหาย หรือความสูญเสียจากผู้ให้เช่า</p>
-<p>ข้อ 7. ผู้เช่าต้องไม่นำสินค้า สิ่งของ หรือ วัสดุที่ผิดกฎหมาย หรืออันตรายเข้ามาใช้,เก็บไว้,แจกจ่าย หากผู้ให้เช่าพิจารณาเห็นว่าสิ่งของหรือวัตถุใดๆไม่สมควรอยู่ในพื้นที่ให้เช่า ผู้เช่าต้องขนย้ายสิ่งของนั้นๆออกจากพื้นที่ให้เช่าทันทีด้วยค่าใช้จ่ายของผู้เช่าเอง</p>
-<p>ข้อ 8. ห้ามไม่ให้ผู้เช่านำพื้นที่ให้เช่าทั้งหมด หรือบางส่วนไปปล่อยเช่า หรือโอนสิทธิการเช่าให้แก่บุคคลอื่น และห้ามผู้เช่านำพื้นที่ให้เช่าตามสัญญานี้ไปประกอบกิจการอันผิดต่อกฎหมาย ศีลธรรม และ ขนบธรรมเนียม หรือทำให้ห้องใกล้เคียงได้รับความเดือดร้อนโดยเด็ดขาด</p>
-<p>ข้อ 9. ห้ามผู้เช่าทำการดัดแปลง ต่อเติม รื้อถอน ตอกติดตรึง ตกแต่งถาวร เจาะรูกำแพง พื้น และ เครื่องใช้ต่างๆ หรือกระทำการใดๆต่อห้องเช่าไม่ว่าบางส่วน หรือ ทั้งหมด เว้นแต่ผู้เช่าจะได้รับความยินยอมเป็นหนังสือจากผู้ให้เช่าก่อน</p>
-<p>ข้อ 10. ในกรณีที่ผู้เช่าผิดสัญญาข้อใดข้อหนึ่งในสัญญาฉบับนี้ หรือสัญญาฉบับนี้เป็นอันต้องยกเลิก ผู้เช่ายินยอมให้ผู้ให้เช่าระงับการจ่ายกระแสไฟฟ้า น้ำประปา และยึดพื้นที่ให้เช่าคืนได้ทันที และริบเงินประกันตามสัญญาเช่า ข้อ2. ทั้งหมด โดยผู้เช่าต้องขนย้ายทรัพย์สิน และบริวารออกไปจากพื้นที่ให้เช่าด้วยค่าใช้จ่ายของผู้เช่าเอง หากผู้เช่าไม่สามารถปฏิบัติตามได้ผู้เช่ายินยอมให้ผู้ให้เช่า หรือผู้แทนของผู้ให้เช่าเข้าไปในห้องเช่าเพื่อขนสัมภาระของผู้เช่าออกจากห้องเช่าโดยมิต้องบอกกล่าวล่วงหน้าไม่ว่าผู้เช่าจะอยู่ด้วยในขณะนั้นหรือไม่ก็ตาม ทั้งนี้ผู้เช่าจะไม่สามารถนำการกระทำดังกล่าวของผู้ให้เช่า หรือตัวแทนของผู้ให้เช่าไปฟ้องร้องแจ้งความดำเนินคดีในทางแพ่ง หรือทางอาญาในข้อหาบุกรุก ทำลายทรัพย์สิน หรือก่อเหตุแห่งการละเมิดสิทธิส่วนบุคคล อีกทั้งไม่ตัดสิทธิของผู้ให้เช่าที่จะเรียกร้องค่าเสียหายต่างๆอันเกิดจากความผิดของผู้เช่า</p>
-<p>คู่สัญญาทั้งสองฝ่ายได้อ่านข้อความในสัญญานี้แล้วเห็นว่าถูกต้องตรงตามเจตนารมณ์แห่งตน พร้อมทั้งได้ตรวจสอบอุปกรณ์อำนวยความสะดวกต่างๆภายในห้องแล้วว่าทุกอย่างอยู่ในสภาพดีใช้งานได้ และเมื่อเลิกสัญญาผู้เช่าจะต้องคืนห้องให้อยู่ในสภาพดังเดิม จึงได้ลงลายมือชื่อไว้ต่อหน้าพยานเป็นสำคัญ ณ. วัน เดือน ปี ดังกล่าวข้างต้น</p>
-${sig('ผู้ให้เช่า', 'วรงรอง รมยานนท์')}
-${people.map((p, i) => sig('ผู้เช่า', `${p.firstName || ''} ${p.lastName || ''}`.trim(), i === 0 ? sigImg : '')).join('')}
-${sig('พยาน', '')}
-<div class="warn">ข้อความยาวเกินหน้า ลองลบบรรทัดว่าง</div></div>
+@media print{body{background:#fff}.bar{display:none!important}.page{margin:0;box-shadow:none;break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}}
+</style></head><body>
+<div class="bar">ตรวจ / แก้ข้อความได้โดยคลิกที่ตัวหนังสือ แล้วกด <button onclick="print()">🖨 พิมพ์ / บันทึก PDF</button> <span style="color:#777">(ตั้งค่า: A4 · สเกล 100% · ปิด Headers and footers)</span></div>
+<div id="src" style="display:none">${blocks.join('\n')}</div>
+<div id="pages"></div>
 <script>
-function fit(){ document.querySelectorAll('.page').forEach(pg=>{ let fs=11.5, lh=1.6; const set=()=>{pg.style.setProperty('--fs',fs+'pt');pg.style.setProperty('--lh',lh)}; set()
-  while(pg.scrollHeight>pg.clientHeight+1 && (fs>10 || lh>1.4)){ if(lh>1.45) lh=+(lh-0.05).toFixed(2); else fs=+(fs-0.25).toFixed(2); set() }
-  pg.querySelector('.warn').style.display = pg.scrollHeight>pg.clientHeight+1 ? 'block' : 'none'; pg.dataset.fs=fs; pg.dataset.lh=lh }) }
-document.fonts.ready.then(fit); window.addEventListener('beforeprint', fit)
-let t; document.addEventListener('input', ()=>{ clearTimeout(t); t=setTimeout(fit,400) })
+const FOOT = ${JSON.stringify(footer)}, LABEL = ${JSON.stringify(`สัญญาเช่าห้อง ${room}${code ? ' · ' + code : ''}`)}
+function newPage(){ const pg=document.createElement('div'); pg.className='page'; pg.innerHTML='<div class="body" contenteditable="true"></div><div class="foot"><span class="lbl"></span><span>'+FOOT+'</span><span class="pno"></span></div>'; document.getElementById('pages').appendChild(pg); return pg }
+// flow the blocks onto A4 pages: try 11.5pt; if that needs more than 2 pages, step down (not below 10.5pt) before adding a 3rd page
+function paginate(){
+  const host=document.getElementById('pages'), src=document.getElementById('src')
+  const blocks=[...host.querySelectorAll('.body > .blk'), ...src.children].filter((b,i,a)=>a.indexOf(b)===i)
+  blocks.forEach(b=>src.appendChild(b)); host.innerHTML=''
+  let fs=11.5, result
+  while(true){
+    host.innerHTML=''; let pg=newPage(); pg.style.setProperty('--fs',fs+'pt'); let body=pg.querySelector('.body')
+    for(const b of [...src.children]){ body.appendChild(b)
+      if(body.scrollHeight>body.clientHeight+1 && body.children.length>1){ pg=newPage(); pg.style.setProperty('--fs',fs+'pt'); body=pg.querySelector('.body'); body.appendChild(b) } }
+    result=host.children.length
+    if(result<=2 || fs<=10.5) break
+    [...host.querySelectorAll('.body > .blk')].forEach(b=>src.appendChild(b)); fs=+(fs-0.25).toFixed(2)
+  }
+  const n=host.children.length; [...host.children].forEach((pg,i)=>{ pg.querySelector('.pno').textContent='หน้า '+(i+1)+'/'+n; pg.querySelector('.lbl').textContent=LABEL; pg.dataset.fs=fs })
+}
+document.fonts.ready.then(paginate)
+let tm; document.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if([...document.querySelectorAll('.page .body')].some(b=>b.scrollHeight>b.clientHeight+1)) paginate() },900) })
+window.addEventListener('beforeprint', paginate)
 <\/script></body></html>`); w.document.close()
   } catch (e) { console.error(e); w.document.body.innerHTML = 'โหลดข้อมูลสัญญาไม่สำเร็จ: ' + esc(e.message) }
 }
